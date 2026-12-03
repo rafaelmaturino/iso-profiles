@@ -42,6 +42,12 @@ rotate_admin_password() {
     . /etc/matupbx/secrets
     [[ -n ${ADMIN_PASSWORD:-} ]] || return 0
 
+    # Installs created before the bcrypt change still have VARCHAR(45); a
+    # 60-character hash would be truncated (or rejected in STRICT mode) and
+    # the admin login would break after the rotation below.
+    "$MYSQL" --socket="$SOCKET" snep -e \
+        "ALTER TABLE users MODIFY password VARCHAR(255) NOT NULL;" 2>/dev/null || true
+
     local current hash
     current=$("$MYSQL" --socket="$SOCKET" -N -e \
         "SELECT password FROM snep.users WHERE name='admin'" 2>/dev/null || true)
