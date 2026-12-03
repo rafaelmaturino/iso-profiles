@@ -106,7 +106,7 @@ if [[ -d "$theme_root/biglinux-live" ]]; then
 fi
 
 # --- Services: httpd, mariadb, asterisk, first-boot DB fallback -------------
-sed -i "s/^enable_systemd=(/enable_systemd=('httpd' 'mariadb' 'asterisk' 'matupbx-init' /" \
+sed -i "s/^enable_systemd=(/enable_systemd=('matupbx-provision' 'httpd' 'mariadb' 'asterisk' 'matupbx-init' /" \
     biglinux/matupbx/profile.conf
 grep -q "^enable_systemd=(" biglinux/matupbx/profile.conf
 if ! grep -q '^enable_systemd_live=' biglinux/matupbx/profile.conf; then

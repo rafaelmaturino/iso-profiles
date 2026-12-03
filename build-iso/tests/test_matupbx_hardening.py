@@ -25,6 +25,21 @@ def _text(path):
     return path.read_text(encoding="utf-8")
 
 
+def test_provisioning_unit_is_enabled_and_skips_the_live_media():
+    profile = _text(ROOT / "biglinux/matupbx/profile.conf")
+    enabled = [line for line in profile.splitlines() if line.startswith("enable_systemd=(")]
+
+    assert enabled, "profile.conf must declare enable_systemd"
+    assert "'matupbx-provision'" in enabled[0], (
+        "without the unit enabled the image ships placeholder credentials"
+    )
+
+    for unit in (PROVISION_UNIT, ROOT / "biglinux/matupbx/root-overlay/etc/systemd/system/matupbx-provision.service"):
+        assert "ConditionPathExists=!/run/miso/bootmnt" in unit.read_text(), (
+            f"{unit} must not provision the read-only live session"
+        )
+
+
 def test_first_boot_provisioning_exists_and_is_idempotent():
     script = _text(PROVISION)
 

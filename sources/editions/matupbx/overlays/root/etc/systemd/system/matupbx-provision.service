@@ -8,6 +8,9 @@ Requires=mariadb.service
 # the first request. The marker file makes it a no-op afterwards.
 Before=matupbx-init.service asterisk.service httpd.service
 ConditionPathExists=/var/www/html/matupbx
+# The live media runs this unit from the read-only session; secrets
+# belong to the installed system, which provisions on first boot.
+ConditionPathExists=!/run/miso/bootmnt
 
 [Service]
 Type=oneshot
