@@ -1,13 +1,24 @@
 [Unit]
 Description=MatuPBX database initialization (fallback)
-After=mariadb.service
+Documentation=https://github.com/rafaelmaturino/matupbx
+After=mariadb.service matupbx-provision.service
 Requires=mariadb.service
+Wants=matupbx-provision.service
+# Ordering: matupbx-provision.service (secrets, grants, firewall) ->
+# matupbx-init.service (schema import, admin password) -> httpd/asterisk.
+# Do NOT list matupbx-provision.service in Before= as well: it already
+# declares Before=matupbx-init.service and the pair forms an ordering cycle.
+Before=httpd.service asterisk.service
 ConditionPathExists=/var/www/html/matupbx
 
 [Service]
 Type=oneshot
 ExecStart=/opt/matupbx/matupbx-db-init.sh
 RemainAfterExit=yes
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
 
 [Install]
 WantedBy=multi-user.target

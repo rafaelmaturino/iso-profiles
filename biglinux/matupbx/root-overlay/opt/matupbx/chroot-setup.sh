@@ -14,6 +14,10 @@
 #   5. installs the SNEP/MatuPBX Asterisk configuration and sounds
 #   6. bakes the database (schema + seed) so first boot needs no import
 #   7. wires httpd, permissions and shared groups
+#
+# Per-installation secrets (DB, AMI, ARI, admin) are NOT created here: the
+# image ships placeholders and /opt/matupbx/matupbx-provision.sh replaces them
+# on first boot, so no two appliances share a credential.
 set -euo pipefail
 
 MARKER=/var/lib/matupbx-chroot-done
@@ -53,11 +57,33 @@ fetch() {
     return 1
 }
 
-APP_URL="${MATUPBX_TARBALL_URL:-https://github.com/rafaelmaturino/matupbx/archive/refs/heads/main.tar.gz}"
+# Reject a download whose contents do not match the pinned digest. TLS alone
+# only proves who answered, not that upstream still serves the reviewed bytes.
+verify_sha256() {
+    local file="$1" want="$2" got
+    got=$(sha256sum "$file" | awk '{print $1}')
+    if [[ "$got" != "$want" ]]; then
+        echo "[MATUPBX] FATAL: sha256 mismatch for $file" >&2
+        echo "  expected $want" >&2
+        echo "  got      $got" >&2
+        return 1
+    fi
+    log "sha256 ok: $(basename "$file")"
+}
+
+# Reviewed MatuPBX application commit. The commit hash is the integrity
+# anchor: the checkout is verified against it, so a rewritten tarball or a
+# moved branch cannot change what the image ships. Update only after the
+# matching app commit is pushed (build fails loudly otherwise).
+APP_REPO="${MATUPBX_REPO_URL:-https://github.com/rafaelmaturino/matupbx.git}"
+APP_COMMIT="${MATUPBX_COMMIT:-3f72442979431d66a85449c6f2dac6f55ac09c4f}"
 AST_VERSION="${MATUPBX_ASTERISK_VER:-20.22.0}"
 AST_URL="https://downloads.asterisk.org/pub/telephony/asterisk/asterisk-${AST_VERSION}.tar.gz"
+# sha256 of asterisk-20.22.0.tar.gz (upstream release tarballs are immutable).
+AST_SHA256="${MATUPBX_ASTERISK_SHA256:-ca4a5cbfa0e8b4fa683ae6aa8302769244b6208f1cc466e6025f89457df418e5}"
 ODBC_ODBC_VERSION="${MATUPBX_ODBC_ODBC_VER:-3.2.10}"
-ODBC_ODBC_URL="https://github.com/mariadb-corporation/mariadb-connector-odbc/archive/refs/tags/${ODBC_ODBC_VERSION}.tar.gz"
+# Commit behind tag 3.2.10: the tag itself is mutable, the commit is not.
+ODBC_ODBC_COMMIT="${MATUPBX_ODBC_COMMIT:-188eb199f0737c87a8f9e182a72470bd35767e0c}"
 
 APP=/var/www/html/matupbx
 DBDIR=$APP/install/database
@@ -111,18 +137,21 @@ fi
 # --- 1. runtime packages ----------------------------------------------------
 log "installing runtime packages"
 pacman -S --noconfirm --needed \
-    apache php-apache php-gd php-odbc unixodbc mariadb sox wget curl ca-certificates
+    apache php-apache php-gd php-odbc unixodbc mariadb sox wget curl git ca-certificates
 
 # --- 2. deploy the application ---------------------------------------------
-log "deploying MatuPBX application from $APP_URL"
+log "deploying MatuPBX application at commit $APP_COMMIT"
 mkdir -p /var/www/html
 rm -rf /tmp/matupbx-app "$APP"
-mkdir -p /tmp/matupbx-app
-fetch "$APP_URL" /tmp/matupbx.tar.gz || die "cannot download MatuPBX tarball"
-tar -xzf /tmp/matupbx.tar.gz -C /tmp/matupbx-app --strip-components=1 \
-    || die "cannot extract MatuPBX tarball"
+git clone --quiet --no-checkout "$APP_REPO" /tmp/matupbx-app \
+    || die "cannot clone MatuPBX repository"
+git -C /tmp/matupbx-app checkout --quiet "$APP_COMMIT" \
+    || die "cannot check out MatuPBX commit $APP_COMMIT"
+head=$(git -C /tmp/matupbx-app rev-parse HEAD)
+[[ "$head" = "$APP_COMMIT" ]] \
+    || die "MatuPBX checkout is $head, expected $APP_COMMIT"
+rm -rf /tmp/matupbx-app/.git
 mv /tmp/matupbx-app "$APP"
-rm -f /tmp/matupbx.tar.gz
 
 mkdir -p /var/log/matupbx
 touch /var/log/matupbx/ui.log /var/log/matupbx/agi.log
@@ -151,6 +180,9 @@ if [[ ! -e /usr/lib/libmariadbodbc.so ]]; then
         https://github.com/mariadb-corporation/mariadb-connector-odbc.git \
         /tmp/odbc-odbc \
         || die "cannot clone mariadb-connector-odbc"
+    odbc_head=$(git -C /tmp/odbc-odbc rev-parse HEAD)
+    [[ "$odbc_head" = "$ODBC_ODBC_COMMIT" ]] \
+        || die "mariadb-connector-odbc tag $ODBC_ODBC_VERSION points at $odbc_head, expected $ODBC_ODBC_COMMIT"
     cmake -S /tmp/odbc-odbc -B /tmp/odbc-odbc/build \
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
         >/tmp/odbc-cmake.log 2>&1 \
@@ -211,6 +243,7 @@ if [[ ! -x /usr/sbin/asterisk ]]; then
     rm -rf /tmp/asterisk
     mkdir -p /tmp/asterisk
     fetch "$AST_URL" /tmp/asterisk.tar.gz || die "cannot download Asterisk tarball"
+    verify_sha256 /tmp/asterisk.tar.gz "$AST_SHA256" || die "Asterisk tarball rejected"
     tar -xzf /tmp/asterisk.tar.gz -C /tmp/asterisk --strip-components=1
     cd /tmp/asterisk
     # chan_sip only (SNEP); bundled pjproject is for res_pjsip.
@@ -326,18 +359,26 @@ if [[ ! -x /usr/sbin/asterisk ]]; then
 fi
 [[ -x /usr/sbin/asterisk ]] || die "asterisk binary missing after build"
 
-# Runtime user for the systemd unit.
-id -u asterisk >/dev/null 2>&1 || \
-    useradd -r -M -s /usr/bin/nologin -d /var/lib/asterisk -g asterisk asterisk 2>/dev/null || \
-    useradd -r -M -s /usr/bin/nologin -d /var/lib/asterisk asterisk
+# Runtime user for the systemd unit. The group must exist before useradd -g,
+# otherwise the first attempt fails and the fallback creates the group anyway.
 getent group asterisk >/dev/null || groupadd -r asterisk
+id -u asterisk >/dev/null 2>&1 || \
+    useradd -r -M -s /usr/bin/nologin -d /var/lib/asterisk -g asterisk asterisk
 
 # --- 6. SNEP/MatuPBX Asterisk configuration + sounds ------------------------
 log "installing MatuPBX Asterisk configuration"
 rm -rf /etc/asterisk
 cp -a "$APP/install/etc/asterisk" /etc/asterisk
-cp "$APP/install/etc/odbc.ini" /etc/odbc.ini
-# odbcinst.ini comes from the overlay (Arch driver path, not Debian's).
+# /etc/odbc.ini and /etc/odbcinst.ini come from the edition overlay: the copies
+# shipped inside the app still carry Debian paths
+# (Driver=/usr/lib/odbc/libmyodbc.so), and copying them over the overlay broke
+# voicemail ODBC (res_odbc dsn => MySQL-snep) with "Data source name not found".
+# Never copy $APP/install/etc/odbc.ini here.
+[[ -f /etc/odbc.ini ]] || die "overlay /etc/odbc.ini missing (see sources/editions/matupbx/overlays/root/etc/odbc.ini)"
+[[ -f /etc/odbcinst.ini ]] || die "overlay /etc/odbcinst.ini missing"
+grep -q 'libmariadbodbc.so' /etc/odbc.ini \
+    || die "/etc/odbc.ini does not point at the Arch driver /usr/lib/libmariadbodbc.so"
+[[ -e /usr/lib/libmariadbodbc.so ]] || die "ODBC driver missing at /usr/lib/libmariadbodbc.so"
 
 log "installing sounds"
 for lang in en es pt_BR; do
@@ -363,19 +404,38 @@ ln -sfn /var/www/html/matupbx/arquivos /var/spool/asterisk/monitor
 id -u http >/dev/null 2>&1 || useradd -r -M -s /usr/bin/nologin http
 usermod -aG asterisk http
 
-chown -R http:http "$APP" /var/log/matupbx
+# Application code stays owned by root and is only group-readable: the web
+# server must not be able to rewrite its own PHP, or any file-write bug turns
+# into persistent code execution. `asterisk` is the shared group because the
+# AGI scripts run as asterisk while the UI runs as http (http is a member).
+chown -R root:asterisk "$APP"
+chmod -R u+rwX,g+rX,g-w,o-rwx "$APP"
+chown -R http:http /var/log/matupbx
 chown -R asterisk:asterisk /var/lib/asterisk /var/spool/asterisk /etc/asterisk
 chmod -R g+rwX /var/lib/asterisk /var/spool/asterisk /etc/asterisk
-# Recordings: setgid so files born here inherit the asterisk group.
+# AMI, ARI, ODBC and DSN credentials live in these files: group (asterisk,
+# which owns http) keeps read access, everyone else loses all access.
+chmod -R o-rwx /etc/asterisk
+chown root:asterisk /etc/odbc.ini /etc/odbcinst.ini 2>/dev/null || true
+chmod 0640 /etc/odbc.ini /etc/odbcinst.ini 2>/dev/null || true
+# Writable paths, and only these:
+#   arquivos/        recordings and uploaded sounds (http writes, asterisk
+#                    writes through the /var/spool/asterisk/monitor symlink)
+#   includes/setup.conf  rewritten by the parameters screen
 mkdir -p "$APP/arquivos"
 chown http:asterisk "$APP/arquivos"
 chmod 2775 "$APP/arquivos"
+chown root:asterisk "$APP/includes/setup.conf"
+chmod 0660 "$APP/includes/setup.conf"
 
 # --- 8. bake the database ---------------------------------------------------
 log "initializing MariaDB and importing schema"
 if [[ ! -d /var/lib/mysql/mysql ]]; then
+    # unix_socket auth: root has no password to leak, only the local root
+    # user can administer MariaDB (the old --auth-root-authentication-method
+    # =normal left root@localhost with an empty password).
     mariadb-install-db --user=mysql --datadir=/var/lib/mysql \
-        --auth-root-authentication-method=normal >/var/log/matupbx/mysql-install.log 2>&1 \
+        --auth-root-authentication-method=socket >/var/log/matupbx/mysql-install.log 2>&1 \
         || die "mariadb-install-db failed"
 fi
 mkdir -p /run/mysqld
@@ -407,6 +467,18 @@ fi
 if [[ -f $APP/modules/loguser/install/schema.sql ]]; then
     mysql --socket=/run/mysqld/mysqld.sock snep < "$APP/modules/loguser/install/schema.sql"
 fi
+# The legacy SNEP seed grants ALL ON *.* WITH GRANT OPTION to the application
+# account. Reduce it to its own schema here so images baked from an older app
+# commit are not shipped with a database superuser. matupbx-provision.sh
+# re-applies the same grant with the per-installation password on first boot.
+mysql --socket=/run/mysqld/mysqld.sock <<'SQL' || die "cannot reduce snep grants"
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'snep'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, DROP, INDEX, ALTER, CREATE TEMPORARY TABLES,
+      LOCK TABLES, EXECUTE, CREATE VIEW, SHOW VIEW, CREATE ROUTINE, ALTER ROUTINE,
+      REFERENCES ON `snep`.* TO 'snep'@'localhost';
+FLUSH PRIVILEGES;
+SQL
+
 mysqladmin --socket=/run/mysqld/mysqld.sock shutdown
 wait "$MYSQL_PID" 2>/dev/null || true
 
@@ -431,6 +503,14 @@ fi
 
 # Identity for the installed system (calamares may still override it).
 echo matupbx > /etc/hostname
+
+# First-boot units ship in the overlay; fail the build if they are missing
+# instead of producing an image with placeholder credentials.
+for unit in matupbx-provision.service matupbx-init.service; do
+    [[ -f /etc/systemd/system/$unit ]] || die "overlay unit $unit missing"
+done
+[[ -x /opt/matupbx/matupbx-provision.sh ]] || chmod 0755 /opt/matupbx/matupbx-provision.sh
+[[ -x /opt/matupbx/matupbx-db-init.sh ]] || chmod 0755 /opt/matupbx/matupbx-db-init.sh
 
 # --- 10. drop build-only tools ---------------------------------------------
 # Nothing runtime links against gcc/cmake; -Rdd skips dependency checks so a

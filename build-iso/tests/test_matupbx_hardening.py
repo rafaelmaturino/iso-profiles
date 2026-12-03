@@ -1,0 +1,148 @@
+"""Security invariants of the MatuPBX appliance image.
+
+Each test pins one decision that the audit found missing in the shipped image.
+They are static checks on the build assets, so they run without root, without
+a container and without network access.
+"""
+from pathlib import Path
+import re
+
+
+ROOT = Path(__file__).resolve().parents[2]
+OVERLAY = ROOT / "sources/editions/matupbx/overlays/root"
+GENERATED = ROOT / "biglinux/matupbx/root-overlay"
+
+CHROOT_SETUP = OVERLAY / "opt/matupbx/chroot-setup.sh"
+DB_INIT = OVERLAY / "opt/matupbx/matupbx-db-init.sh"
+PROVISION = OVERLAY / "opt/matupbx/matupbx-provision.sh"
+PROVISION_UNIT = OVERLAY / "etc/systemd/system/matupbx-provision.service"
+INIT_UNIT = OVERLAY / "etc/systemd/system/matupbx-init.service"
+HTTPD_CONF = OVERLAY / "etc/httpd/conf/matupbx.conf"
+ODBC_INI = OVERLAY / "etc/odbc.ini"
+
+
+def _text(path):
+    return path.read_text(encoding="utf-8")
+
+
+def test_first_boot_provisioning_exists_and_is_idempotent():
+    script = _text(PROVISION)
+
+    assert "chmod 700 \"$SECRETS_DIR\"" in script or "chmod 700 $SECRETS_DIR" in script
+    assert "umask 077" in script
+    assert ".provisioned" in script, "provisioning must be idempotent across reboots"
+    for secret in ("DB_PASSWORD", "AMI_SECRET", "ARI_SECRET", "SESSION_SECRET", "ADMIN_PASSWORD"):
+        assert secret in script, f"provisioning must generate {secret}"
+
+
+def test_provisioning_rewrites_every_shipped_credential():
+    script = _text(PROVISION)
+
+    # Asterisk: AMI, ARI and the ODBC connection.
+    assert 'set_ini_key "$ASTERISK_ETC/manager.conf" snep secret' in script
+    assert 'set_ini_key "$ASTERISK_ETC/ari.conf" snepari password' in script
+    # res_odbc.conf sections are named after the connection ([snep]); the DSN
+    # name (MySQL-snep) only appears in odbc.ini.
+    assert 'set_ini_key "$ASTERISK_ETC/res_odbc.conf" snep password' in script
+    assert "MySQL-snep Password" in script, "odbc.ini holds the same DSN password"
+    # Application config.
+    assert 'set_conf_key ambiente db.password' in script
+    assert 'set_conf_key ambiente pass_sock' in script
+    assert 'set_conf_key system session_secret' in script
+
+
+def test_provisioning_restricts_database_privileges():
+    script = _text(PROVISION)
+
+    assert "REVOKE ALL PRIVILEGES, GRANT OPTION" in script
+    assert "ON \\`snep\\`.*" in script or "ON `snep`.*" in script
+    assert "WITH GRANT OPTION" not in script.replace("REVOKE ALL PRIVILEGES, GRANT OPTION", ""), (
+        "the application account must not be granted GRANT OPTION"
+    )
+    assert "GRANT ALL" not in script
+
+
+def test_firewall_never_opens_ami_or_ari():
+    script = _text(PROVISION)
+    allow_lines = [line for line in script.splitlines() if re.search(r"\bufw allow\b", line)]
+
+    assert allow_lines, "provisioning must install firewall rules"
+    for line in allow_lines:
+        assert "port 80" in line, f"only the web UI may be opened: {line.strip()}"
+        for closed in ("5038", "8088", "3306"):
+            assert closed not in line, f"{closed} must stay closed: {line.strip()}"
+
+
+def test_mariadb_root_uses_socket_authentication():
+    script = _text(CHROOT_SETUP)
+
+    assert "--auth-root-authentication-method=socket" in script
+    assert "--auth-root-authentication-method=normal" not in script
+
+
+def test_odbc_ini_uses_the_arch_driver_path():
+    configured = _text(ODBC_INI)
+    driver = re.search(r"^Driver\s*=\s*(\S+)", configured, re.MULTILINE)
+
+    assert driver, "odbc.ini must configure a driver"
+    assert driver.group(1) == "/usr/lib/libmariadbodbc.so", (
+        "the Debian path /usr/lib/odbc/libmyodbc.so does not exist on Arch"
+    )
+    assert "CHANGEME" in configured, "shipped DSN credentials must be placeholders"
+    # The image must not overwrite this file with the Debian copy.
+    assert "install/etc/odbc.ini /etc/odbc.ini" not in _text(CHROOT_SETUP)
+
+
+def test_application_tree_is_not_writable_by_the_web_server():
+    script = _text(CHROOT_SETUP)
+
+    assert 'chown -R root:asterisk "$APP"' in script
+    assert 'chown -R http:http "$APP"' not in script
+    assert 'chmod -R u+rwX,g+rX,g-w,o-rwx "$APP"' in script
+    # Only the upload directory is writable by http.
+    assert 'chown http:asterisk "$APP/arquivos"' in script
+    assert "chmod -R o-rwx /etc/asterisk" in script
+    assert "chmod 0640 /etc/odbc.ini" in script
+
+
+def test_installer_directories_are_not_served():
+    conf = _text(HTTPD_CONF)
+
+    assert "Options -Indexes" in conf
+    for directory in ("install", "configs", "docs", "lib", "bin"):
+        assert re.search(
+            rf'<Directory "/var/www/html/matupbx/{directory}">\s*Require all denied',
+            conf,
+        ), f"{directory}/ must not be served"
+
+
+def test_systemd_units_form_no_ordering_cycle():
+    provision = _text(PROVISION_UNIT)
+    init = _text(INIT_UNIT)
+
+    assert "Before=matupbx-init.service" in provision
+    init_before = re.search(r"^Before=(.*)$", init, re.MULTILINE)
+    assert init_before, "matupbx-init.service must declare an order"
+    assert "matupbx-provision.service" not in init_before.group(1), (
+        "init must not run before provisioning while provisioning runs before init"
+    )
+    assert "After=mariadb.service matupbx-provision.service" in init
+
+
+def test_generated_edition_matches_the_canonical_overlay():
+    pairs = [
+        "opt/matupbx/chroot-setup.sh",
+        "opt/matupbx/matupbx-db-init.sh",
+        "opt/matupbx/matupbx-provision.sh",
+        "etc/systemd/system/matupbx-init.service",
+        "etc/systemd/system/matupbx-provision.service",
+        "etc/httpd/conf/matupbx.conf",
+    ]
+
+    for relative in pairs:
+        canonical = OVERLAY / relative
+        generated = GENERATED / relative
+        assert generated.exists(), f"{generated} must be generated from the canonical overlay"
+        assert canonical.read_text(encoding="utf-8") == generated.read_text(encoding="utf-8"), (
+            f"{relative} drifted between sources/editions/matupbx and biglinux/matupbx"
+        )

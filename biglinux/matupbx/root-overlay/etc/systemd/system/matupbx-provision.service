@@ -1,0 +1,27 @@
+[Unit]
+Description=MatuPBX first-boot provisioning (secrets, DB grants, firewall)
+Documentation=https://github.com/rafaelmaturino/matupbx
+After=mariadb.service network.target
+Requires=mariadb.service
+# Runs before anything that reads these credentials: Asterisk reads
+# manager.conf/ari.conf/res_odbc.conf at startup, the UI reads setup.conf on
+# the first request. The marker file makes it a no-op afterwards.
+Before=matupbx-init.service asterisk.service httpd.service
+ConditionPathExists=/var/www/html/matupbx
+
+[Service]
+Type=oneshot
+ExecStart=/opt/matupbx/matupbx-provision.sh
+RemainAfterExit=yes
+# The script writes /etc/matupbx, /etc/asterisk, the app's setup.conf and the
+# MariaDB grant tables; nothing outside those paths is needed.
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target
