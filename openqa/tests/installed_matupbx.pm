@@ -43,7 +43,7 @@ sub run {
         ['odbc driver path', q#sudo -n grep -q /usr/lib/libmariadbodbc.so /etc/odbc.ini#],
         ['admin bcrypt hash', q#sudo -n mariadb -N snep -e "SELECT password FROM users WHERE name='admin'" | grep -Eq '^\$2[aby]\$'#],
         ['application grants', q#sudo -n mariadb -N -e "SHOW GRANTS FOR 'snep'@'localhost'" | grep -q 'ON .snep.'#],
-        ['no global grants', q#! sudo -n mariadb -N -e "SHOW GRANTS FOR 'snep'@'localhost'" | grep -q 'ON \*\.\*'#],
+        ['no global grants', q#! sudo -n mariadb -N -e "SHOW GRANTS FOR 'snep'@'localhost'" | grep -E '^GRANT .* ON \*\.\*' | grep -vq '^GRANT USAGE ON \*\.\*'#],
         ['services active', q#systemctl is-active --quiet httpd mariadb asterisk matupbx-provision matupbx-init#],
         ['services enabled', q#systemctl is-enabled --quiet httpd mariadb asterisk matupbx-provision matupbx-init#],
         ['asterisk 20', q#sudo -n asterisk -rx 'core show version' | grep -q 'Asterisk 20'#],
