@@ -1,1 +1,1 @@
-ghcr.io/rafaelmaturino/iso-profiles/openqa-single-instance@sha256:d30661a2cf685211b09a0c818656ed0a7e1816c1244534570f3559c104b803fd
+ghcr.io/rafaelmaturino/iso-profiles/openqa-single-instance@sha256:b45763f00ef20729faf6167fa9ea7c3f9ec26837e1853676d0e0c7b0d6536567

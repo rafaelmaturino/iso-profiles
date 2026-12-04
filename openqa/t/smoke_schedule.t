@@ -22,6 +22,7 @@ for my $schedule (qw(release release_uefi)) {
         is(scalar grep(/nonvisual_tasks/, @loaded), $deep, "$schedule deep tasks require explicit opt-in=$deep");
         is(scalar grep(/installed_brave/, @loaded), $deep, "$schedule extra Brave test is optional=$deep");
         ok(scalar(grep(/installed_critical_apps/, @loaded)), 'default installed application smoke remains scheduled');
+        ok(scalar(grep(/installed_matupbx/, @loaded)), "$schedule must run the MatuPBX smoke when the edition ships it");
     }
 }
 done_testing;
