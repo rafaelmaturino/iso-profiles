@@ -22,7 +22,7 @@ SETUP=$APP/includes/setup.conf
 ASTERISK_ETC=/etc/asterisk
 SECRETS_DIR=/etc/matupbx
 SECRETS=$SECRETS_DIR/secrets
-FIRST_LOGIN=/root/matupbx-first-login.txt
+FIRST_LOGIN=/var/lib/matupbx/first-login.txt
 MARKER=$SECRETS_DIR/.provisioned
 SOCKET=/run/mysqld/mysqld.sock
 
@@ -51,6 +51,10 @@ gen_secret() {
 
 mkdir -p "$SECRETS_DIR"
 chmod 700 "$SECRETS_DIR"
+
+# First-login handoff lives outside /root so ProtectHome=true can stay on.
+mkdir -p /var/lib/matupbx
+chmod 700 /var/lib/matupbx
 
 if [[ ! -f $SECRETS ]]; then
     umask 077
@@ -114,6 +118,10 @@ set_ini_key() {
             gsub(/^[[:space:]]+|[[:space:]]+$/, "", header)
             inside = (header == "[" want "]")
         }
+        inside && $0 ~ "^[[:space:]]*" key "[[:space:]]*=>" {
+            print key " => " value
+            next
+        }
         inside && $0 ~ "^[[:space:]]*" key "[[:space:]]*=" {
             print key " = " value
             next
@@ -124,26 +132,41 @@ set_ini_key() {
     rm -f "$tmp"
 }
 
+verify_contains() {
+    local file="$1" needle="$2" what="$3"
+    grep -Fq -- "$needle" "$file" || die "$what was not rewritten in $file"
+}
+
 if [[ -f $ASTERISK_ETC/manager.conf ]]; then
     set_ini_key "$ASTERISK_ETC/manager.conf" snep secret "$AMI_SECRET"
     # AMI is consumed by the web app on loopback; ARI/HTTP are unused.
     set_ini_key "$ASTERISK_ETC/manager.conf" general bindaddr 127.0.0.1
     set_ini_key "$ASTERISK_ETC/manager.conf" general webenabled no
+    verify_contains "$ASTERISK_ETC/manager.conf" "secret = $AMI_SECRET" "AMI secret"
+    verify_contains "$ASTERISK_ETC/manager.conf" "bindaddr = 127.0.0.1" "AMI bind address"
+    verify_contains "$ASTERISK_ETC/manager.conf" "webenabled = no" "AMI web interface"
 fi
 if [[ -f $ASTERISK_ETC/ari.conf ]]; then
     set_ini_key "$ASTERISK_ETC/ari.conf" snepari password "$ARI_SECRET"
     set_ini_key "$ASTERISK_ETC/ari.conf" general enabled no
+    verify_contains "$ASTERISK_ETC/ari.conf" "password = $ARI_SECRET" "ARI password"
+    verify_contains "$ASTERISK_ETC/ari.conf" "enabled = no" "ARI enable flag"
 fi
 # res_odbc.conf: the connection section is [snep] and it points at the DSN
 # named MySQL-snep, whose credentials live in /etc/odbc.ini.
 if [[ -f $ASTERISK_ETC/res_odbc.conf ]]; then
     set_ini_key "$ASTERISK_ETC/res_odbc.conf" snep password "$DB_PASSWORD"
+    grep -Eq "^[[:space:]]*password[[:space:]]*(=>|=)[[:space:]]*${DB_PASSWORD}$" \
+        "$ASTERISK_ETC/res_odbc.conf" \
+        || die "ODBC password was not rewritten in $ASTERISK_ETC/res_odbc.conf"
 fi
 if [[ -f /etc/odbc.ini ]]; then
     # odbc.ini uses "Key = value" with spaces and holds the same DSN password.
     set_ini_key /etc/odbc.ini MySQL-snep Password "$DB_PASSWORD"
     chown root:asterisk /etc/odbc.ini
     chmod 0640 /etc/odbc.ini
+    grep -Eq "^[[:space:]]*Password[[:space:]]*=[[:space:]]*${DB_PASSWORD}$" /etc/odbc.ini \
+        || die "ODBC DSN password was not rewritten in /etc/odbc.ini"
 fi
 
 # --- 5. application configuration -------------------------------------------
@@ -164,6 +187,9 @@ set_conf_key() {
 set_conf_key ambiente db.password "$DB_PASSWORD"
 set_conf_key ambiente pass_sock "$AMI_SECRET"
 set_conf_key system session_secret "$SESSION_SECRET"
+verify_contains "$SETUP" "db.password = \"$DB_PASSWORD\"" "application database password"
+verify_contains "$SETUP" "pass_sock = \"$AMI_SECRET\"" "application AMI password"
+verify_contains "$SETUP" "session_secret = \"$SESSION_SECRET\"" "application session secret"
 chown root:asterisk "$SETUP"
 chmod 0640 "$SETUP"
 

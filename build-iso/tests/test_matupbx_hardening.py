@@ -50,6 +50,39 @@ def test_first_boot_provisioning_exists_and_is_idempotent():
         assert secret in script, f"provisioning must generate {secret}"
 
 
+def test_provisioning_unit_can_write_the_files_it_owns():
+    units = (
+        PROVISION_UNIT,
+        ROOT / "biglinux/matupbx/root-overlay/etc/systemd/system/matupbx-provision.service",
+    )
+
+    for unit in units:
+        text = _text(unit)
+        assert "ProtectSystem=full" in text, f"{unit} must keep the filesystem hardened"
+        assert "ProtectHome=true" in text, f"{unit} must keep /home and /root protected"
+        assert "StateDirectory=matupbx" in text, f"{unit} needs /var/lib/matupbx"
+        assert "RuntimeDirectory=ufw" in text, f"{unit} needs a writable /run/ufw"
+        writable = next(
+            (line for line in text.splitlines() if line.startswith("ReadWritePaths=")),
+            "",
+        )
+        assert writable, f"{unit} must allow the paths provisioning rewrites"
+        for path in (
+            "/etc/matupbx",
+            "/etc/asterisk",
+            "/etc/odbc.ini",
+            "/etc/ufw",
+            "/run/ufw",
+        ):
+            assert path in writable, f"{unit} must make {path} writable"
+
+    script = _text(PROVISION)
+    assert "FIRST_LOGIN=/var/lib/matupbx/first-login.txt" in script, (
+        "the first-login handoff must live outside the ProtectHome= sandbox"
+    )
+    assert "/root/matupbx-first-login.txt" not in script
+
+
 def test_provisioning_rewrites_every_shipped_credential():
     script = _text(PROVISION)
 
@@ -96,14 +129,17 @@ def test_mariadb_root_uses_socket_authentication():
 
 
 def test_odbc_ini_uses_the_arch_driver_path():
-    configured = _text(ODBC_INI)
-    driver = re.search(r"^Driver\s*=\s*(\S+)", configured, re.MULTILINE)
+    generated = GENERATED / "etc/odbc.ini"
+    for path in (ODBC_INI, generated):
+        configured = _text(path)
+        driver = re.search(r"^Driver\s*=\s*(\S+)", configured, re.MULTILINE)
 
-    assert driver, "odbc.ini must configure a driver"
-    assert driver.group(1) == "/usr/lib/libmariadbodbc.so", (
-        "the Debian path /usr/lib/odbc/libmyodbc.so does not exist on Arch"
-    )
-    assert "CHANGEME" in configured, "shipped DSN credentials must be placeholders"
+        assert driver, f"{path} must configure a driver"
+        assert driver.group(1) == "/usr/lib/libmariadbodbc.so", (
+            "the Debian path /usr/lib/odbc/libmyodbc.so does not exist on Arch"
+        )
+        assert "CHANGEME" in configured, f"{path} must ship placeholder credentials"
+        assert "sneppass" not in configured, f"{path} still contains the shared password"
     # The image must not overwrite this file with the Debian copy.
     assert "install/etc/odbc.ini /etc/odbc.ini" not in _text(CHROOT_SETUP)
 
@@ -152,6 +188,8 @@ def test_generated_edition_matches_the_canonical_overlay():
         "etc/systemd/system/matupbx-init.service",
         "etc/systemd/system/matupbx-provision.service",
         "etc/httpd/conf/matupbx.conf",
+        "etc/odbc.ini",
+        "etc/odbcinst.ini",
     ]
 
     for relative in pairs:

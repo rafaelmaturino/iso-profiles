@@ -76,7 +76,7 @@ verify_sha256() {
 # moved branch cannot change what the image ships. Update only after the
 # matching app commit is pushed (build fails loudly otherwise).
 APP_REPO="${MATUPBX_REPO_URL:-https://github.com/rafaelmaturino/matupbx.git}"
-APP_COMMIT="${MATUPBX_COMMIT:-3f72442979431d66a85449c6f2dac6f55ac09c4f}"
+APP_COMMIT="${MATUPBX_COMMIT:-2afb79a5f8a9f9adceedaa46bc92d87f2b9ab957}"
 AST_VERSION="${MATUPBX_ASTERISK_VER:-20.22.0}"
 AST_URL="https://downloads.asterisk.org/pub/telephony/asterisk/asterisk-${AST_VERSION}.tar.gz"
 # sha256 of asterisk-20.22.0.tar.gz (upstream release tarballs are immutable).
@@ -503,6 +503,10 @@ fi
 
 # Identity for the installed system (calamares may still override it).
 echo matupbx > /etc/hostname
+
+# The provisioning unit runs with ProtectSystem=full and only gets write
+# access through ReadWritePaths=; the directory has to exist before boot.
+install -d -m 0700 /etc/matupbx
 
 # First-boot units ship in the overlay; fail the build if they are missing
 # instead of producing an image with placeholder credentials.

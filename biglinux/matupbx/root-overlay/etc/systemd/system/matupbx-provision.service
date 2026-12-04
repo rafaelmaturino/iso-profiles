@@ -16,13 +16,18 @@ ConditionPathExists=!/run/miso/bootmnt
 Type=oneshot
 ExecStart=/opt/matupbx/matupbx-provision.sh
 RemainAfterExit=yes
-# The script writes /etc/matupbx, /etc/asterisk, the app's setup.conf and the
-# MariaDB grant tables; nothing outside those paths is needed.
+# The script legitimately edits system configuration, so the sandbox has to
+# allow those writes explicitly. ProtectSystem=full would otherwise make /etc
+# read-only before the first line runs.
+StateDirectory=matupbx
+StateDirectoryMode=0700
+RuntimeDirectory=ufw
+RuntimeDirectoryMode=0755
 ProtectSystem=full
 ProtectHome=true
+ReadWritePaths=/etc/matupbx /etc/asterisk /etc/odbc.ini /etc/ufw /run/ufw
 PrivateTmp=true
 NoNewPrivileges=true
-ProtectKernelTunables=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
 
