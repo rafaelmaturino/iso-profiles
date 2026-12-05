@@ -184,8 +184,16 @@ def test_asterisk_runtime_libraries_are_checked():
     assert "march=x86-64" in script, (
         "the build host may expose instructions the QEMU guest does not"
     )
-    assert "make -j\"$(nproc)\" CFLAGS=\"$CFLAGS\"" in script, (
-        "CFLAGS from configure must reach make, not only the configure step"
+    assert "libxml2 libxslt" in script or "sqlite libxml2 libxslt" in script, (
+        "menuselect compiles against libxml2 headers; the dev package must be "
+        "installed before configure"
+    )
+    assert 'make -j"$(nproc)" >/tmp/asterisk-make.log' in script, (
+        "CFLAGS on the make command line overrides the include paths Asterisk "
+        "appends for menuselect (libxml2) and breaks the build"
+    )
+    assert "CFLAGS=\"$CFLAGS\" CXXFLAGS=" not in script, (
+        "the generic flags already come from configure's makeopts"
     )
     assert "menuselect/menuselect --disable BUILD_NATIVE" in script, (
         "Asterisk enables -march=native by default, which overrides -march=x86-64"

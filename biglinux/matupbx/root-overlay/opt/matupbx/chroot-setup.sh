@@ -184,7 +184,7 @@ log "installing build dependencies"
 pacman -S --noconfirm --needed \
     base-devel cmake \
     mariadb-connector-c libltdl \
-    jansson libedit ncurses sqlite libxslt openssl \
+    jansson libedit ncurses sqlite libxml2 libxslt openssl \
     libogg libvorbis speex opus libsrtp
 
 # --- 4. mariadb-connector-odbc ---------------------------------------------
@@ -394,8 +394,12 @@ if [[ ! -x /usr/sbin/asterisk ]]; then
         # an error, the configure step already dropped it with liburiparser.
         menuselect/menuselect --disable "$module" menuselect.makeopts || true
     done
-    make -j"$(nproc)" CFLAGS="$CFLAGS" CXXFLAGS="$CXXFLAGS" \
-        >/tmp/asterisk-make.log 2>&1 \
+    # Do not override CFLAGS on the make command line. Asterisk's Makefile
+    # appends per-target include paths (menuselect needs -I/usr/include/libxml2
+    # from LIBXML2_INCLUDE), and a command-line CFLAGS wins over those appends.
+    # The generic flags are already in makeopts from configure, and BUILD_NATIVE
+    # is disabled above, so no -march=native can leak back in.
+    make -j"$(nproc)" >/tmp/asterisk-make.log 2>&1 \
         || { tail -60 /tmp/asterisk-make.log; die "asterisk make failed"; }
     make install >/tmp/asterisk-install.log 2>&1 \
         || { tail -40 /tmp/asterisk-install.log; die "asterisk make install failed"; }
