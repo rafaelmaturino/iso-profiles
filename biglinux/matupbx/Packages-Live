@@ -17,3 +17,6 @@ gptfdisk
 parted
 squashfs-tools
 arch-install-scripts
+nbd
+mkinitcpio-nfs-utils
+plymouth

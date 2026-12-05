@@ -10,3 +10,6 @@ arch-install-scripts
 manjaro-live-base
 manjaro-live-skel
 manjaro-live-systemd
+nbd
+mkinitcpio-nfs-utils
+plymouth
