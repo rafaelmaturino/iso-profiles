@@ -103,6 +103,8 @@ fi
 # splash from the generated live GRUB entries; the console shows boot text.
 if [[ -f biglinux/matupbx/live-overlay/usr/share/grub/cfg/kernels.cfg ]]; then
     sed -i 's/ splash//g' biglinux/matupbx/live-overlay/usr/share/grub/cfg/kernels.cfg
+    sed -i '/^[[:space:]]*linux /s/$/ console=tty0 console=hvc0/' \
+        biglinux/matupbx/live-overlay/usr/share/grub/cfg/kernels.cfg
 fi
 
 # --- Branding ---------------------------------------------------------------
