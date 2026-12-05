@@ -62,9 +62,21 @@ jobs:
       - name: Check the harness
         run: openqa/production/check-harness.sh
 
+      - name: Derive the edition from the ISO
+        id: edition
+        run: |
+          set -euo pipefail
+          case "${{ inputs.iso_filename }}" in
+            biglinux_matupbx_*) edition=matupbx ;;
+            biglinux_kde_*) edition=kde ;;
+            biglinux_xivastudio_*) edition=xivastudio ;;
+            *) edition=unknown ;;
+          esac
+          echo "edition=$edition" >> "$GITHUB_OUTPUT"
+
       - name: Read the gate's plans
         id: plans
-        run: openqa/production/run-plan.sh --list | tee -a "$GITHUB_OUTPUT"
+        run: openqa/production/run-plan.sh --list --edition '${{ steps.edition.outputs.edition }}' | tee -a "$GITHUB_OUTPUT"
 
   plan:
     name: openQA ${{ matrix.plan.name }}
@@ -459,7 +471,8 @@ jobs:
 
   applications-aggregate:
     name: Aggregate application coverage
-    if: ${{ always() }}
+    # The terminal MatuPBX medium has no desktop and no application shards.
+    if: ${{ always() && needs.static.result == 'success' && needs.static.outputs.shards != '0' }}
     needs: [static, plan]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -553,8 +566,9 @@ jobs:
           aggregate_result='${{ needs.applications-aggregate.result }}'
           report_result='${{ needs.report.result }}'
           report_verdict='${{ needs.report.outputs.verdict }}'
-          printf 'static=%s\nplan=%s\napplications-aggregate=%s\n' \
-            "$static_result" "$plan_result" "$aggregate_result"
+          shards='${{ needs.static.outputs.shards }}'
+          printf 'static=%s\nplan=%s\napplications-aggregate=%s\nshards=%s\n' \
+            "$static_result" "$plan_result" "$aggregate_result" "$shards"
           [[ "$static_result" == success ]] || {
             echo 'The static checks did not pass.' >&2
             exit 1
@@ -564,8 +578,13 @@ jobs:
             exit 1
           }
           # One matrix result covers every plan: it is success only when all of
-          # them were.
-          [[ "$plan_result" == success && "$aggregate_result" == success ]] || {
-            echo 'A release-gate plan or the application coverage did not pass.' >&2
+          # them were. Application coverage is required only when the edition
+          # actually has desktop application shards.
+          [[ "$plan_result" == success ]] || {
+            echo 'A release-gate plan did not pass.' >&2
             exit 1
           }
+          if [[ "$shards" != "0" && "$aggregate_result" != success ]]; then
+            echo 'The application coverage did not pass.' >&2
+            exit 1
+          fi

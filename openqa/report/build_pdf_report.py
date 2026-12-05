@@ -31,10 +31,11 @@ RULE = (222, 226, 230)
 
 # The run in the order a person thinks about it, not the order openQA ran it.
 PHASES: list[tuple[str, tuple[str, ...]]] = [
-    ("Sessão live", ("live_desktop",)),
+    ("Sessão live", ("live_terminal", "live_desktop")),
     (
         "Instalação",
         (
+            "installer_cli",
             "installer_launch",
             "installer_partitions",
             "installer_user",
@@ -52,6 +53,8 @@ PHASES: list[tuple[str, tuple[str, ...]]] = [
     ),
 ]
 CAPTIONS = {
+    "live_terminal": "O live subiu em modo terminal, sem desktop nem instalador gráfico",
+    "installer_cli": "O instalador de texto copiou o sistema, criou a conta e instalou o GRUB",
     "live_desktop": "A sessão live chegou ao desktop",
     "installer_launch": "O instalador abriu",
     "installer_partitions": "Particionamento aceito",

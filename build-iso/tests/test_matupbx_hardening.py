@@ -260,40 +260,54 @@ def test_installed_system_is_headless():
     profile = _text(ROOT / "biglinux/matupbx/profile.conf")
     desktop = _text(ROOT / "biglinux/matupbx/Packages-Desktop")
     live = _text(ROOT / "biglinux/matupbx/Packages-Live")
+    live_remove = _text(ROOT / "sources/editions/matupbx/Live-remove")
 
     assert 'displaymanager="none"' in profile, (
         "the target must not enable a display manager"
     )
-    assert "Packages-Desktop >> biglinux/matupbx/Packages-Live" in generator, (
-        "the installed layer is rootfs + desktopfs; the desktop belongs in Packages-Live"
-    )
-    assert not re.search(r"^(?:plasma-desktop|sddm|dolphin|calamares)$", desktop, re.MULTILINE), (
-        "Packages-Desktop reaches the installed system and must stay desktop-free"
+    assert "Packages-Desktop >> biglinux/matupbx/Packages-Live" not in generator, (
+        "the terminal live medium no longer inherits the desktop list"
     )
     assert re.search(r"^filesystem$", desktop, re.MULTILINE), (
-        "keep one harmless package so Calamares still finds a desktopfs layer"
+        "keep one harmless package so the desktopfs layer still exists"
     )
-    for package in ("plasma-desktop", "sddm", "calamares"):
-        assert re.search(rf"^{package}$", live, re.MULTILINE), (
-            f"{package} must stay in the live layer for installation"
+    for package in ("plasma-desktop", "sddm", "dolphin", "calamares"):
+        assert not re.search(rf"^{package}$", desktop, re.MULTILINE), (
+            f"{package} must never reach the installed system"
         )
-    assert "enable_systemd_live=(" in profile and "'sddm'" in profile, (
-        "the live session still needs SDDM"
+        assert not re.search(rf"^{package}$", live, re.MULTILINE), (
+            f"{package} must not be installed on the terminal live medium"
+        )
+    for package in ("dialog", "gptfdisk", "parted", "squashfs-tools",
+                    "arch-install-scripts"):
+        assert re.search(rf"^{package}$", live, re.MULTILINE), (
+            f"{package} is needed by the text installer"
+        )
+    assert re.search(r"^calamares$", live_remove, re.MULTILINE), (
+        "the common live base still adds Calamares; Live-remove drops it"
+    )
+    assert "enable_systemd_live=('NetworkManager' 'getty@tty1.service')" in profile, (
+        "the live medium boots to a console, not a display manager"
     )
 
 
-def test_live_session_starts_the_wayland_variant():
-    sddm = ROOT / "biglinux/matupbx/live-overlay/etc/sddm.conf"
-    text = _text(sddm)
+def test_live_medium_runs_the_terminal_installer():
+    installer = ROOT / "biglinux/matupbx/live-overlay/usr/bin/matupbx-install"
+    canonical = ROOT / "sources/editions/matupbx/overlays/live/usr/bin/matupbx-install"
+    profile = _text(ROOT / "biglinux/matupbx/live-overlay/etc/skel/.bash_profile")
 
-    assert "Session=livecdWayland.desktop" in text, (
-        "biglinux-livecd ships livecd.desktop (X11) and livecdWayland.desktop; "
-        "the gate requires the delivered Wayland session"
+    assert installer.is_file() and installer.stat().st_mode & 0o111, (
+        "the live medium must ship an executable terminal installer"
     )
-    assert "User=matupbx" in text
-    generator = _text(ROOT / "sources/editions/matupbx/special-commands.sh")
-    assert "Session=livecdWayland.desktop" in generator, (
-        "the profile generator must keep the Wayland session after a regeneration"
+    assert installer.read_text(encoding="utf-8") == canonical.read_text(encoding="utf-8"), (
+        "matupbx-install drifted between sources and the generated live overlay"
+    )
+    text = installer.read_text(encoding="utf-8")
+    for token in ("--yes", "--password-stdin", "--firmware", "--no-reboot",
+                  "grub-install", "mkinitcpio -P", "systemctl set-default multi-user.target"):
+        assert token in text, f"the terminal installer is missing {token}"
+    assert 'sudo /usr/bin/matupbx-install' in profile, (
+        "tty1 must land in the terminal installer"
     )
 
 

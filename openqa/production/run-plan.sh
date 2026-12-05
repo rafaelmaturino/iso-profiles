@@ -16,9 +16,10 @@ set -euo pipefail
 usage() {
     cat <<'EOF'
 Usage: run-plan.sh --plan NAME --iso PATH --results DIR [options]
-       run-plan.sh --list
+       run-plan.sh --list [--edition NAME]
 
   --plan NAME         a plan from openqa/release-gate.yaml
+  --edition NAME      filter plans by their editions list (for --list)
   --iso PATH          the ISO to test
   --results DIR       where isotovideo works and writes its results
   --password-file F   file holding the test user's password (required)
@@ -53,10 +54,11 @@ uefi_code=
 uefi_vars=
 timeout_seconds=7200
 list=0
+edition=
 
 while (($# > 0)); do
     case "$1" in
-        --plan | --iso | --results | --password-file | --image | --build | --commit | --iso-sha256 | --uefi-code | --uefi-vars | --timeout)
+        --plan | --iso | --results | --password-file | --image | --build | --commit | --iso-sha256 | --uefi-code | --uefi-vars | --timeout | --edition)
             (($# >= 2)) || { usage >&2; exit 2; }
             case "$1" in
                 --plan) plan=$2 ;;
@@ -70,6 +72,7 @@ while (($# > 0)); do
                 --uefi-code) uefi_code=$2 ;;
                 --uefi-vars) uefi_vars=$2 ;;
                 --timeout) timeout_seconds=$2 ;;
+                --edition) edition=$2 ;;
             esac
             shift 2
             ;;
@@ -100,14 +103,21 @@ read_gate() {
 require 'json'
 require 'yaml'
 
-path, wanted = ARGV
+path, edition, wanted = ARGV
 gate = YAML.safe_load(File.read(path), permitted_classes: [], aliases: false)
 abort 'release-gate.yaml must contain version: 3' unless gate.is_a?(Hash) && gate['version'] == 3
 abort 'release-gate.yaml must contain a plans list' unless gate['plans'].is_a?(Array)
 
+base_plans = gate['plans'].select do |plan|
+  next true if edition.nil? || edition.empty? || !plan.key?('editions')
+  editions = plan['editions']
+  abort "plan #{plan['name']}: editions must be a list" unless editions.is_a?(Array)
+  editions.include?(edition)
+end
+
 # A plan with shards: N stands for N plans, NAME-0 to NAME-(N-1). Each is told
 # its index and the count, so the shards cover the inventory exactly once.
-plans = gate['plans'].flat_map do |plan|
+plans = base_plans.flat_map do |plan|
   abort 'every plan needs a name' unless plan.is_a?(Hash) && plan['name'].is_a?(String)
   count = plan['shards']
   next [plan] if count.nil?
@@ -153,7 +163,7 @@ RUBY
 }
 
 if ((list)); then
-    read_gate
+    read_gate "$edition"
     exit
 fi
 
@@ -204,7 +214,7 @@ image=${image:-$(tr -d '[:space:]' <"$repository/openqa/openqa-image.txt")}
 command -v docker >/dev/null || die 'docker is required'
 [[ -r /dev/kvm && -w /dev/kvm ]] || die '/dev/kvm must be readable and writable'
 
-plan_settings=$(read_gate "$plan") || die "could not read plan '$plan' from $gate_file"
+plan_settings=$(read_gate "$edition" "$plan") || die "could not read plan '$plan' from $gate_file"
 
 uefi=0
 grep -qx 'UEFI=1' <<<"$plan_settings" && uefi=1

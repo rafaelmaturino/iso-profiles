@@ -1,6 +1,8 @@
-[H[2J
-BigLinux based on Manjaro Live ISO (\l) - \s-\r \m
+MatuPBX — live terminal
 
+Instalador:  sudo matupbx-install
+Diagnóstico: sudo matupbx-install --check
+Ajuda:       matupbx-install --help
 
-
-
+O disco escolhido será apagado por completo. O sistema instalado é
+somente terminal e é administrado pelo painel web do MatuPBX.

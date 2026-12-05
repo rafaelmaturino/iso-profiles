@@ -115,6 +115,11 @@ jobs:
               # Optional per-edition trims and additions on top of the base.
               if [ -e "$src/Root-remove" ]; then
                   grep -vF -f "$src/Root-remove" "$commonBase/Packages-Root" > "$out/Packages-Root"
+                  cp -a "$src/Root-remove" "$out/Root-remove"
+              fi
+              if [ -e "$src/Live-remove" ]; then
+                  grep -vF -f "$src/Live-remove" "$commonBase/Packages-Live" > "$out/Packages-Live"
+                  cp -a "$src/Live-remove" "$out/Live-remove"
               fi
               if [ -e "$src/Live-add" ]; then
                   cat "$src/Live-add" >> "$out/Packages-Live"

@@ -1,10 +1,12 @@
-# Packages removed from Packages-Root (headless target) that the live medium
-# still needs: Orca/espeak drive the openQA application audit, and BigBashView
-# backs several BigLinux apps used on the live desktop.
-orca
-espeak-ng
-espeakup
-bigbashview
-breeze-icons
-biglinux-themes-gui
-pamac-gtk
+# The live medium is terminal-only. It keeps manjaro-live-base/systemd/skel
+# (the live user and overlay getty) and memtest entries from the common live
+# list; the graphical installer and its desktop dependencies are removed by
+# Live-remove. These are the tools the text installer needs.
+dialog
+gptfdisk
+parted
+squashfs-tools
+arch-install-scripts
+manjaro-live-base
+manjaro-live-skel
+manjaro-live-systemd

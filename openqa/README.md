@@ -6,8 +6,9 @@ launch its applications. That is checked here by running the
 `isotovideo`, directly in a pinned container. There is no openQA server. Each
 plan is a single `isotovideo` run, and its exit status is the verdict.
 
-Every check reads the accessibility tree (AT-SPI) and the guest's serial
-console. Screenshots and video are kept for diagnosis only: no needle exists,
+Every check reads the guest's serial console and, when the edition has a
+desktop, the accessibility tree (AT-SPI). Screenshots and video are kept for
+diagnosis only: no needle exists,
 and `production/check-nonvisual.py` refuses screen matching or pointer input in
 test code. A new theme, wallpaper or icon set therefore needs no new
 reference images. Losing an accessible name, a state or keyboard navigation is
@@ -17,23 +18,25 @@ a real regression and fails the gate.
 
 | Plan | Firmware | Schedule |
 |---|---|---|
-| `bios` | BIOS | live session, six key applications, install, console boot, PBX smoke |
-| `uefi` | UEFI | the same, without the application sample |
-| `applications-0` … `applications-3` | BIOS | every graphical desktop entry of the live ISO, split in four shards |
+| `bios` | BIOS | MatuPBX: terminal live, text install, console boot, PBX smoke |
+| `uefi` | UEFI | the same on UEFI |
+| `applications-0` … `applications-3` | BIOS | KDE/XivaStudio only: every graphical desktop entry of the live ISO, split in four shards |
 | `live` | BIOS | live session only; local use, not part of the gate |
 
-The MatuPBX appliance is **headless**: the installer copies rootfs + desktopfs,
-and the desktop lives only in `Packages-Live`, which never reaches the target.
-The installed-system modules therefore check the console boot (multi-user
-target, no display manager or Plasma shell), system health, security posture
-(reported, not blocking) and the PBX smoke (services, credentials, web panel).
-KDE and XivaStudio editions still ship a desktop and keep the graphical
-installed modules (SDDM login, lock screen, Orca and the critical applications).
+The MatuPBX appliance is **terminal-only**: the live medium boots to a console
+and installs with `/usr/bin/matupbx-install` (dialog TUI or `--yes`); the
+installed system has no display manager, desktop or graphical installer and is
+administered through the web panel. The desktop lives only in `Packages-Live`
+for the KDE and XivaStudio editions, which keep the graphical installer,
+AT-SPI modules and application shards. The MatuPBX gate therefore runs only
+`bios` and `uefi`, with `live_terminal` + `installer_cli` before the console
+boot, health, security and PBX smoke checks.
 GRUB is not tested on its own: if it is broken, nothing boots and the first
 module times out.
 
-The live desktop has to be a Wayland session; an X11 session fails the gate.
-Programs that only speak X11 still run, through Xwayland inside that session.
+On the desktop editions the live session has to be Wayland; an X11 session
+fails the gate. Programs that only speak X11 still run, through Xwayland inside
+that session. MatuPBX has no session to check.
 
 ## Where each setting lives
 

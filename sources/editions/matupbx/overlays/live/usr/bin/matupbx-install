@@ -1,0 +1,409 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# MatuPBX terminal installer.
+#
+# The live medium is terminal-only: it has no display manager, desktop or
+# graphical installer. This script is the whole installation UI. It can run
+# interactively with dialog(1), or unattended for the openQA gate:
+#
+#   sudo matupbx-install
+#   sudo matupbx-install --yes --disk /dev/vda --firmware bios \
+#       --username openqa --hostname biglinux-openqa --password-stdin
+#
+# The install is deliberately whole-disk: GPT, one ext4 root, an ESP on UEFI,
+# GRUB, and the rootfs/desktopfs squashfs images copied exactly as Calamares
+# used to do. There is no dual-boot or encryption support yet.
+set -euo pipefail
+
+export LC_ALL=C
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+BACKTITLE='MatuPBX — instalador em terminal'
+TARGET=/mnt/matupbx-target
+WORK=/run/matupbx-install
+LOG=/var/log/matupbx-install.log
+DEFAULT_LOCALE='pt_BR.UTF-8'
+DEFAULT_KEYMAP='br-abnt2'
+DEFAULT_TIMEZONE='America/Sao_Paulo'
+DEFAULT_HOSTNAME='matupbx'
+DEFAULT_USERNAME='matupbx'
+
+disk=
+firmware=
+hostname=$DEFAULT_HOSTNAME
+username=$DEFAULT_USERNAME
+locale=$DEFAULT_LOCALE
+keymap=$DEFAULT_KEYMAP
+timezone=$DEFAULT_TIMEZONE
+password=
+password_stdin=0
+assume_yes=0
+do_reboot=1
+check_only=0
+
+die() {
+    printf '\n__MATUPBX_INSTALL_FAILED__ %s\n' "$*" >&2
+    printf 'MatuPBX installer: %s\n' "$*" >&2
+    exit 1
+}
+
+log() {
+    printf '[%s] %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$*" | tee -a "$LOG"
+}
+
+usage() {
+    cat <<'EOF'
+Usage: matupbx-install [options]
+
+  --disk DEVICE         target block device (for example /dev/vda)
+  --firmware MODE       bios or uefi (default: detected from /sys/firmware/efi)
+  --hostname NAME       installed hostname (default: matupbx)
+  --username NAME       administrator account (default: matupbx)
+  --password-stdin      read the administrator password from stdin, without echo
+  --locale LOCALE       system locale (default: pt_BR.UTF-8)
+  --keymap KEYMAP       console keymap (default: br-abnt2)
+  --timezone ZONE       timezone (default: America/Sao_Paulo)
+  --yes                 unattended; requires --disk and a password
+  --no-reboot           do not reboot when finished (used by openQA)
+  --check               verify the live medium and tools, then exit
+  --help                show this help
+
+The whole target disk is erased. The installed system boots to multi-user.target
+and is administered through the MatuPBX web panel; there is no desktop session.
+EOF
+}
+
+while (($# > 0)); do
+    case "$1" in
+        --disk) (($# >= 2)) || die '--disk needs a value'; disk=$2; shift 2 ;;
+        --firmware) (($# >= 2)) || die '--firmware needs a value'; firmware=$2; shift 2 ;;
+        --hostname) (($# >= 2)) || die '--hostname needs a value'; hostname=$2; shift 2 ;;
+        --username) (($# >= 2)) || die '--username needs a value'; username=$2; shift 2 ;;
+        --locale) (($# >= 2)) || die '--locale needs a value'; locale=$2; shift 2 ;;
+        --keymap) (($# >= 2)) || die '--keymap needs a value'; keymap=$2; shift 2 ;;
+        --timezone) (($# >= 2)) || die '--timezone needs a value'; timezone=$2; shift 2 ;;
+        --password-stdin) password_stdin=1; shift ;;
+        --yes) assume_yes=1; shift ;;
+        --no-reboot) do_reboot=0; shift ;;
+        --check) check_only=1; shift ;;
+        --help | -h) usage; exit 0 ;;
+        *) die "unknown argument: $1" ;;
+    esac
+done
+
+[[ $(id -u) -eq 0 ]] || die 'run this installer as root (sudo matupbx-install)'
+
+[[ "$hostname" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]] || die "invalid hostname: $hostname"
+[[ "$username" =~ ^[a-z_][a-z0-9_-]*$ ]] || die "invalid username: $username"
+[[ "$locale" =~ ^[A-Za-z_]+[.]UTF-8$ ]] || die "invalid locale: $locale"
+[[ "$keymap" =~ ^[A-Za-z0-9_-]+$ ]] || die "invalid keymap: $keymap"
+[[ "$timezone" =~ ^[A-Za-z0-9_+/-]+$ ]] || die "invalid timezone: $timezone"
+
+install -d -m 0755 "$(dirname "$LOG")"
+: >"$LOG"
+
+for command in dialog sgdisk partprobe rsync chroot genfstab unsquashfs \
+    mkfs.ext4 mkfs.vfat blkid; do
+    command -v "$command" >/dev/null 2>&1 \
+        || die "$command is missing from the live medium"
+done
+
+find_sfs() {
+    local name=$1 candidate
+    for candidate in \
+        /run/miso/bootmnt/*/x86_64/$name \
+        /run/miso/bootmnt/*/*/$name \
+        /run/matupbx/bootmnt/*/x86_64/$name \
+        /run/archiso/bootmnt/*/x86_64/$name; do
+        [[ -f "$candidate" ]] && { printf '%s\n' "$candidate"; return 0; }
+    done
+    candidate=$(find /run -maxdepth 5 -name "$name" -type f -print -quit 2>/dev/null || true)
+    [[ -n "$candidate" ]] && { printf '%s\n' "$candidate"; return 0; }
+    return 1
+}
+
+rootfs_sfs=$(find_sfs rootfs.sfs) || die 'rootfs.sfs was not found on the live medium'
+desktopfs_sfs=$(find_sfs desktopfs.sfs 2>/dev/null || true)
+
+if [[ -z "$firmware" ]]; then
+    if [[ -d /sys/firmware/efi ]]; then
+        firmware=uefi
+    else
+        firmware=bios
+    fi
+fi
+case "$firmware" in
+    bios | uefi) ;;
+    *) die "invalid firmware mode: $firmware (use bios or uefi)" ;;
+esac
+
+if ((check_only)); then
+    log "rootfs image: $rootfs_sfs"
+    [[ -n "$desktopfs_sfs" ]] && log "desktopfs image: $desktopfs_sfs"
+    log "firmware: $firmware"
+    printf '__MATUPBX_INSTALL_CHECK_OK__\n'
+    exit 0
+fi
+
+if ((assume_yes)); then
+    [[ -n "$disk" ]] || die '--yes requires --disk'
+fi
+
+tui() {
+    dialog --backtitle "$BACKTITLE" "$@"
+}
+
+pick_disk() {
+    local -a entries=()
+    local name size type model
+    while read -r name size type model; do
+        [[ "$type" == disk ]] || continue
+        [[ "$name" == /dev/* ]] || continue
+        entries+=("$name" "$size ${model:-disk}")
+    done < <(lsblk -dpno NAME,SIZE,TYPE,MODEL 2>/dev/null)
+    ((${#entries[@]} > 0)) || die 'no installable disk was found'
+    disk=$(tui --stdout --title 'Disco de instalação' \
+        --menu 'Escolha o disco que será apagado por completo:' 20 78 10 "${entries[@]}")
+}
+
+if [[ -z "$disk" ]]; then
+    pick_disk
+fi
+
+[[ -b "$disk" ]] || die "not a block device: $disk"
+[[ "$disk" =~ ^/dev/[A-Za-z0-9._/-]+$ ]] || die "invalid disk path: $disk"
+case "$disk" in
+    /dev/sr* | /dev/loop* | /dev/zram*) die "refusing to install to $disk" ;;
+esac
+
+if lsblk -no MOUNTPOINT "$disk" | grep -q .; then
+    die "$disk has mounted filesystems; unmount them first"
+fi
+
+live_mount=$(findmnt -no SOURCE /run/miso/bootmnt 2>/dev/null || true)
+if [[ -n "$live_mount" ]]; then
+    live_parent=$(lsblk -no PKNAME "$live_mount" 2>/dev/null | head -1 || true)
+    if [[ -n "$live_parent" && "/dev/$live_parent" == "$disk" ]]; then
+        die "$disk is the live medium"
+    fi
+fi
+
+disk_size=$(lsblk -dpno SIZE "$disk" | head -1)
+disk_model=$(lsblk -dpno MODEL "$disk" | head -1)
+
+if ((!assume_yes)); then
+    tui --title 'Confirmar instalação' --yesno \
+        "O disco $disk ($disk_size ${disk_model:-}) será apagado inteiro.\n\nFirmware: $firmware\nHostname: $hostname\nUsuário: $username\n\nContinuar?" 16 70 \
+        || exit 1
+fi
+
+if ((password_stdin)); then
+    printf '__MATUPBX_PASSWORD__\n' >&2
+    IFS= read -r -s password || die 'could not read the password from stdin'
+    printf '\n' >&2
+elif [[ -z "$password" ]]; then
+    password=$(tui --stdout --title "Senha de $username" \
+        --passwordbox 'Senha do administrador local:' 0 0) || exit 1
+    password_confirm=$(tui --stdout --title "Senha de $username" \
+        --passwordbox 'Repita a senha:' 0 0) || exit 1
+    [[ "$password" == "$password_confirm" ]] || die 'passwords do not match'
+fi
+[[ -n "$password" ]] || die 'the administrator password is empty'
+
+log "starting install: disk=$disk size=$disk_size firmware=$firmware hostname=$hostname user=$username"
+printf '__MATUPBX_INSTALL_START__ disk=%s firmware=%s hostname=%s user=%s\n' \
+    "$disk" "$firmware" "$hostname" "$username"
+
+part() {
+    local number=$1
+    if [[ "$disk" =~ [0-9]$ ]]; then
+        printf '%sp%s\n' "$disk" "$number"
+    else
+        printf '%s%s\n' "$disk" "$number"
+    fi
+}
+
+umount_target() {
+    local mountpoint
+    for mountpoint in \
+        "$TARGET/sys/firmware/efi/efivars" "$TARGET/sys" "$TARGET/proc" \
+        "$TARGET/dev/pts" "$TARGET/dev" "$TARGET/run/udev" "$TARGET/run" \
+        "$TARGET/boot/efi" "$TARGET"; do
+        umount "$mountpoint" 2>/dev/null || true
+    done
+}
+
+cleanup() {
+    local status=$?
+    trap - EXIT INT TERM
+    umount_target
+    umount "$WORK/rootfs" 2>/dev/null || true
+    umount "$WORK/desktopfs" 2>/dev/null || true
+    rm -rf "$WORK"
+    ((status == 0)) || printf '__MATUPBX_INSTALL_FAILED__ exited with status %s\n' "$status" >&2
+    exit "$status"
+}
+trap cleanup EXIT INT TERM
+
+swapoff -a 2>/dev/null || true
+wipefs -a "$disk" >>"$LOG" 2>&1
+sgdisk --zap-all "$disk" >>"$LOG" 2>&1
+
+if [[ "$firmware" == uefi ]]; then
+    sgdisk -n 1:0:+512M -t 1:ef00 -c 1:'MATUPBX-ESP' "$disk" >>"$LOG" 2>&1
+    sgdisk -n 2:0:0 -t 2:8300 -c 2:'matupbx-root' "$disk" >>"$LOG" 2>&1
+else
+    sgdisk -n 1:0:+1M -t 1:ef02 -c 1:'matupbx-bios' "$disk" >>"$LOG" 2>&1
+    sgdisk -n 2:0:0 -t 2:8300 -c 2:'matupbx-root' "$disk" >>"$LOG" 2>&1
+fi
+partprobe "$disk" >>"$LOG" 2>&1 || true
+udevadm settle
+
+if [[ "$firmware" == uefi ]]; then
+    esp_partition=$(part 1)
+    root_partition=$(part 2)
+    mkfs.vfat -F32 -n MATUPBX-ESP "$esp_partition" >>"$LOG" 2>&1
+else
+    root_partition=$(part 2)
+fi
+
+mkfs.ext4 -F -L matupbx-root "$root_partition" >>"$LOG" 2>&1
+
+install -d -m 0755 "$TARGET"
+mount "$root_partition" "$TARGET"
+if [[ "$firmware" == uefi ]]; then
+    install -d -m 0755 "$TARGET/boot/efi"
+    mount "$esp_partition" "$TARGET/boot/efi"
+fi
+
+install -d -m 0755 "$WORK"
+log "copying rootfs"
+mount -t squashfs -o loop,ro "$rootfs_sfs" "$WORK/rootfs" >>"$LOG" 2>&1
+rsync -aHAXSr --numeric-ids --filter='-x trusted.overlay.*' \
+    --exclude='/proc/' --exclude='/sys/' --exclude='/dev/' \
+    --exclude='/run/' --exclude='/run/udev/' \
+    "$WORK/rootfs/" "$TARGET/" >>"$LOG" 2>&1
+umount "$WORK/rootfs"
+
+if [[ -n "$desktopfs_sfs" ]]; then
+    log "copying desktopfs"
+    mount -t squashfs -o loop,ro "$desktopfs_sfs" "$WORK/desktopfs" >>"$LOG" 2>&1
+    rsync -aHAXSr --numeric-ids --filter='-x trusted.overlay.*' \
+        --exclude='/proc/' --exclude='/sys/' --exclude='/dev/' \
+        --exclude='/run/' --exclude='/run/udev/' \
+        "$WORK/desktopfs/" "$TARGET/" >>"$LOG" 2>&1
+    umount "$WORK/desktopfs"
+fi
+
+# The live session's volatile state must never leak into the target.
+rm -rf "$TARGET"/home/* "$TARGET"/root/.bash_history "$TARGET"/tmp/* \
+    "$TARGET"/var/tmp/* "$TARGET"/var/log/* "$TARGET"/etc/machine-id \
+    "$TARGET"/etc/ssh/ssh_host_* 2>/dev/null || true
+install -d -m 0755 "$TARGET/home" "$TARGET/tmp" "$TARGET/var/tmp" "$TARGET/var/log"
+: >"$TARGET/etc/machine-id"
+install -d -m 0755 "$TARGET/var/lib/dbus"
+ln -sfn /etc/machine-id "$TARGET/var/lib/dbus/machine-id"
+
+printf '%s\n' "$hostname" >"$TARGET/etc/hostname"
+cat >"$TARGET/etc/hosts" <<EOF
+127.0.0.1 localhost
+::1 localhost
+127.0.1.1 $hostname.localdomain $hostname
+EOF
+
+ln -sfn "/usr/share/zoneinfo/$timezone" "$TARGET/etc/localtime"
+printf 'KEYMAP=%s\n' "$keymap" >"$TARGET/etc/vconsole.conf"
+printf 'LANG=%s\n' "$locale" >"$TARGET/etc/locale.conf"
+if [[ -f "$TARGET/etc/locale.gen" ]]; then
+    sed -i "s/^#\?${locale} UTF-8/${locale} UTF-8/" "$TARGET/etc/locale.gen"
+fi
+
+install -d -m 0755 "$TARGET/proc" "$TARGET/sys" "$TARGET/dev" "$TARGET/dev/pts" \
+    "$TARGET/run" "$TARGET/run/udev"
+mount --bind /dev "$TARGET/dev"
+mount --bind /dev/pts "$TARGET/dev/pts"
+mount -t proc proc "$TARGET/proc"
+mount -t sysfs sys "$TARGET/sys"
+mount -t tmpfs tmpfs "$TARGET/run"
+mount --bind /run/udev "$TARGET/run/udev"
+if [[ "$firmware" == uefi ]]; then
+    install -d -m 0755 "$TARGET/sys/firmware/efi/efivars"
+    mount --bind /sys/firmware/efi/efivars "$TARGET/sys/firmware/efi/efivars"
+fi
+
+if command -v genfstab >/dev/null 2>&1; then
+    genfstab -U -p "$TARGET" >"$TARGET/etc/fstab"
+else
+    root_uuid=$(blkid -s UUID -o value "$root_partition")
+    printf 'UUID=%s / ext4 defaults,noatime 0 1\n' "$root_uuid" >"$TARGET/etc/fstab"
+    if [[ "$firmware" == uefi ]]; then
+        esp_uuid=$(blkid -s UUID -o value "$esp_partition")
+        printf 'UUID=%s /boot/efi vfat umask=0077 0 2\n' "$esp_uuid" >>"$TARGET/etc/fstab"
+    fi
+fi
+
+log "configuring the installed system"
+chroot "$TARGET" locale-gen >>"$LOG" 2>&1
+chroot "$TARGET" systemd-machine-id-setup >>"$LOG" 2>&1
+chroot "$TARGET" systemctl set-default multi-user.target >>"$LOG" 2>&1
+chroot "$TARGET" systemctl mask pacman-init >>"$LOG" 2>&1 || true
+for service in httpd mariadb asterisk matupbx-provision matupbx-init \
+    NetworkManager cronie ufw fstrim.timer pkgfile-update.timer \
+    getty@tty1.service; do
+    chroot "$TARGET" systemctl enable "$service" >>"$LOG" 2>&1 || true
+done
+chroot "$TARGET" systemctl disable sddm >>"$LOG" 2>&1 || true
+chroot "$TARGET" systemctl disable plasmalogin >>"$LOG" 2>&1 || true
+
+if ! chroot "$TARGET" id -u "$username" >/dev/null 2>&1; then
+    chroot "$TARGET" useradd -m -U -s /bin/bash -c 'MatuPBX administrator' "$username" >>"$LOG" 2>&1
+fi
+chroot "$TARGET" usermod -aG wheel "$username" >>"$LOG" 2>&1 || true
+for group in network power audio video storage; do
+    if chroot "$TARGET" getent group "$group" >/dev/null 2>&1; then
+        chroot "$TARGET" usermod -aG "$group" "$username" >>"$LOG" 2>&1 || true
+    fi
+done
+printf '%s:%s\n' "$username" "$password" | chroot "$TARGET" chpasswd >>"$LOG" 2>&1
+chroot "$TARGET" passwd -l root >>"$LOG" 2>&1 || true
+install -d -m 0750 "$TARGET/etc/sudoers.d"
+printf '%%wheel ALL=(ALL:ALL) NOPASSWD: ALL\n' >"$TARGET/etc/sudoers.d/10-matupbx"
+chmod 0440 "$TARGET/etc/sudoers.d/10-matupbx"
+
+log "generating SSH host keys and initramfs"
+chroot "$TARGET" ssh-keygen -A >>"$LOG" 2>&1
+chroot "$TARGET" mkinitcpio -P >>"$LOG" 2>&1
+
+log "installing GRUB ($firmware)"
+if [[ "$firmware" == uefi ]]; then
+    chroot "$TARGET" grub-install --target=x86_64-efi \
+        --efi-directory=/boot/efi --bootloader-id=MatuPBX --force >>"$LOG" 2>&1
+    # The removable copy is the fallback for firmware that ignores NVRAM.
+    chroot "$TARGET" grub-install --target=x86_64-efi \
+        --efi-directory=/boot/efi --bootloader-id=MatuPBX --removable --force >>"$LOG" 2>&1
+else
+    chroot "$TARGET" grub-install --target=i386-pc --recheck --force "$disk" >>"$LOG" 2>&1
+fi
+chroot "$TARGET" grub-mkconfig -o /boot/grub/grub.cfg >>"$LOG" 2>&1
+
+if [[ "$firmware" == uefi ]]; then
+    install -d -m 0755 "$TARGET/boot/efi/EFI/BOOT"
+    cp -a "$TARGET/boot/grub/grub.cfg" "$TARGET/boot/efi/EFI/BOOT/grub.cfg" 2>/dev/null || true
+fi
+
+sync
+umount_target
+umount "$WORK" 2>/dev/null || true
+rm -rf "$WORK"
+
+log "install finished"
+printf '__MATUPBX_INSTALL_DONE__\n'
+
+if ((do_reboot)); then
+    if ((!assume_yes)); then
+        tui --title 'Instalação concluída' --msgbox \
+            'O sistema foi instalado. O computador será reiniciado.' 8 60 || true
+    fi
+    systemctl reboot -f || reboot -f
+fi

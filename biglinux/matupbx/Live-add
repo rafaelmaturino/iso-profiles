@@ -1,0 +1,12 @@
+# The live medium is terminal-only. It keeps manjaro-live-base/systemd/skel
+# (the live user and overlay getty) and memtest entries from the common live
+# list; the graphical installer and its desktop dependencies are removed by
+# Live-remove. These are the tools the text installer needs.
+dialog
+gptfdisk
+parted
+squashfs-tools
+arch-install-scripts
+manjaro-live-base
+manjaro-live-skel
+manjaro-live-systemd

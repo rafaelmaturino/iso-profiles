@@ -64,6 +64,8 @@ plans:
   - name: applications
     shards: 4
     gate: true
+    # MatuPBX is terminal-only and runs no desktop application inventory.
+    editions: [kde, xivastudio]
     timeout_minutes: 90
     schedule: applications
     machine: bios

@@ -33,13 +33,22 @@ for my $schedule (qw(release release_uefi)) {
                 ok(scalar(grep(/\Q$module\E/, @loaded)), "$schedule/$iso must run $module");
             }
             if ($iso =~ /matupbx/) {
-                # Headless appliance: no greeter, AT-SPI reader or desktop apps.
-                for my $module (@desktop, qw(nonvisual_tasks installed_brave)) {
+                # Terminal appliance: no greeter, desktop, graphical installer
+                # or application inventory.
+                for my $module (@desktop, qw(nonvisual_tasks installed_brave
+                    live_desktop applications installer_launch installer_partitions
+                    installer_user installer_install)) {
                     ok(!scalar(grep(/\Q$module\E/, @loaded)),
-                        "$schedule/$iso must not run $module on the headless target");
+                        "$schedule/$iso must not run $module on the terminal target");
+                }
+                for my $module (qw(live_terminal installer_cli)) {
+                    ok(scalar(grep(/\Q$module\E/, @loaded)),
+                        "$schedule/$iso must run $module");
                 }
             }
             else {
+                ok(scalar(grep(/installer_launch/, @loaded)),
+                    "$schedule/$iso keeps the graphical installer");
                 for my $module (@desktop) {
                     ok(scalar(grep(/\Q$module\E/, @loaded)), "$schedule/$iso must run $module");
                 }

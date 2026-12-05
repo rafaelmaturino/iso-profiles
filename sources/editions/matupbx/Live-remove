@@ -1,0 +1,12 @@
+# Packages in the common live list that belong to the graphical installer or
+# its desktop. MatuPBX is terminal-only: it uses /usr/bin/matupbx-install.
+kcrash
+calamares
+gparted
+grub-theme-live-manjaro
+calamares-biglinux
+biglinux-livecd
+biglinux-grub-restore
+qefientrymanager
+testdisk
+timeshift

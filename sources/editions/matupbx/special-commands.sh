@@ -40,25 +40,19 @@ sed -i '/^xf86-input-void$/d' "$generatedDesktop"
 
 # --- Installed system is headless ------------------------------------------
 # manjaro-tools installs rootfs + desktopfs; livefs never reaches the target.
-# Move the assembled desktop list to Packages-Live so the live medium still
-# has KDE and Calamares for installation, while the installed appliance boots
-# to a console and is administered through the SNEP web UI.
-cat biglinux/matupbx/Packages-Desktop >> biglinux/matupbx/Packages-Live
-# The live base already lists a few of the same packages (calamares, for one).
-# pacman tolerates duplicates, but a single sorted-by-first-use list is easier
-# to audit; awk keeps the first occurrence and drops the rest.
-awk 'NF && !seen[$0]++' biglinux/matupbx/Packages-Live > biglinux/matupbx/Packages-Live.new
-mv biglinux/matupbx/Packages-Live.new biglinux/matupbx/Packages-Live
+# MatuPBX is terminal-only and installs with /usr/bin/matupbx-install, so the
+# live medium does not use the assembled desktop list at all. Keep one harmless
+# package in Packages-Desktop so the desktopfs layer still exists for Calamares'
+# unpackfs-era machinery.
 cat > biglinux/matupbx/Packages-Desktop <<'HEADLESS'
 # The installed system is headless: MatuPBX is administered through its web UI.
-# Desktop packages live in Packages-Live, which the installer never copies.
-# One package keeps desktopfs a real layer for Calamares' unpackfs; it is
-# already part of rootfs and pulls nothing.
+# One package keeps desktopfs a real layer; it is already part of rootfs and
+# pulls nothing. The terminal live medium does not install a desktop.
 filesystem
 HEADLESS
 
-# No display manager on the target. The live medium starts SDDM by itself
-# (live-overlay/etc/sddm.conf autologin + sddm in enable_systemd_live).
+# No display manager anywhere: the live medium boots to a console and the
+# installed appliance boots to multi-user.target.
 sed -i 's/^displaymanager=.*/displaymanager="none"/' biglinux/matupbx/profile.conf
 grep -q '^displaymanager="none"' biglinux/matupbx/profile.conf
 
@@ -93,7 +87,23 @@ cp -a sources/editions/matupbx/overlays/root/. biglinux/matupbx/root-overlay/
 if [[ -d sources/editions/matupbx/overlays/live ]]; then
     cp -a sources/editions/matupbx/overlays/live/. biglinux/matupbx/live-overlay/
 fi
+for removal in Root-remove Live-remove; do
+    [[ -f "sources/editions/matupbx/$removal" ]] || continue
+    cp -a "sources/editions/matupbx/$removal" "biglinux/matupbx/$removal"
+done
 test -f biglinux/matupbx/root-overlay/opt/matupbx/chroot-setup.sh
+test -x biglinux/matupbx/live-overlay/usr/bin/matupbx-install
+
+# The appliance boots to a text console; Plymouth would hide it.
+if [[ -f biglinux/matupbx/root-overlay/etc/mkinitcpio.conf ]]; then
+    sed -i 's/ plymouth//' biglinux/matupbx/root-overlay/etc/mkinitcpio.conf
+fi
+
+# The live medium has no graphical boot screen either. Drop the Plymouth
+# splash from the generated live GRUB entries; the console shows boot text.
+if [[ -f biglinux/matupbx/live-overlay/usr/share/grub/cfg/kernels.cfg ]]; then
+    sed -i 's/ splash//g' biglinux/matupbx/live-overlay/usr/share/grub/cfg/kernels.cfg
+fi
 
 # --- Branding ---------------------------------------------------------------
 # GRUB distributor string.
@@ -134,7 +144,7 @@ if [[ -d "$theme_root/biglinux-live" ]]; then
     fi
 fi
 
-# --- Services: headless appliance + live installer session ------------------
+# --- Services: terminal appliance + live installer session ------------------
 # The installed system only needs the PBX stack, networking and the firewall.
 # Bluetooth, printing, Samba, Avahi and the desktop helpers are not part of a
 # headless appliance and would only add failed units in a VM.
@@ -142,7 +152,8 @@ sed -i "s|^enable_systemd=.*|enable_systemd=('matupbx-provision' 'httpd' 'mariad
     biglinux/matupbx/profile.conf
 grep -q "^enable_systemd=('matupbx-provision'" biglinux/matupbx/profile.conf
 
-# The live medium still starts the graphical installer session.
-sed -i "s|^enable_systemd_live=.*|enable_systemd_live=('httpd' 'mariadb' 'asterisk' 'matupbx-init' 'sddm')|" \
+# The live medium boots to a console; the overlay getty logs the live user in
+# on tty1, and no display manager or PBX service is started from the ISO.
+sed -i "s|^enable_systemd_live=.*|enable_systemd_live=('NetworkManager' 'getty@tty1.service')|" \
     biglinux/matupbx/profile.conf
-grep -q "^enable_systemd_live=(" biglinux/matupbx/profile.conf
+grep -q "^enable_systemd_live=('NetworkManager' 'getty@tty1.service')" biglinux/matupbx/profile.conf
