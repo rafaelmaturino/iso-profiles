@@ -211,6 +211,10 @@ exclude:
     reason: >-
       Orca says nothing when the Plasma emoji selector opens; known
       accessibility gap in the app, tracked upstream
+  - desktop_id: org.communitybig.bigrecorder.desktop
+    reason: >-
+      Orca says nothing when the BigRecorder window opens; known
+      accessibility gap in the app, tracked upstream
 
 aliases:
   - desktop_id: org.kde.plasma.settings.open.desktop

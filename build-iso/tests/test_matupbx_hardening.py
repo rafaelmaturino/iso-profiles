@@ -181,6 +181,9 @@ def test_asterisk_runtime_libraries_are_checked():
     )
     assert "menuselect/menuselect --disable \"$module\"" in script
     assert "res_ari" in script and "res_stasis" in script
+    assert "march=x86-64" in script, (
+        "the build host may expose instructions the QEMU guest does not"
+    )
     assert "ldd /usr/sbin/asterisk" in script, (
         "the build must refuse an Asterisk binary with missing shared libraries"
     )

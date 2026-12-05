@@ -303,6 +303,8 @@ if [[ ! -x /usr/sbin/asterisk ]]; then
         LANG=C LC_ALL=C \
         CONFIG_SHELL=/bin/bash \
         SHELL=/bin/bash \
+        CFLAGS='-O2 -pipe -march=x86-64 -mtune=generic' \
+        CXXFLAGS='-O2 -pipe -march=x86-64 -mtune=generic' \
         /bin/bash ./configure --with-odbc --with-pjproject=no \
         >/tmp/asterisk-configure.log 2>&1
     conf_rc=$?
@@ -326,6 +328,10 @@ if [[ ! -x /usr/sbin/asterisk ]]; then
         tail -60 /tmp/asterisk-configure.log
         die "asterisk configure did not produce makeopts (rc=$conf_rc)"
     fi
+    # The runner CPU may have AVX-512 that the QEMU guest does not; never ship
+    # an Asterisk built for the build host's -march=native.
+    export CFLAGS='-O2 -pipe -march=x86-64 -mtune=generic'
+    export CXXFLAGS="$CFLAGS"
 
     # menuselect ships its own configure; it also writes a corrupt
     # config.status in this chroot. Pre-run it with repair so the
