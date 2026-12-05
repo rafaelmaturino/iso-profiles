@@ -421,20 +421,29 @@ fi
 missing_libs=$(ldd /usr/sbin/asterisk 2>/dev/null | awk '/not found/{print $1}' | sort -u) || true
 [[ -z "$missing_libs" ]] || die "Asterisk has missing shared libraries: $missing_libs"
 /usr/sbin/asterisk -V >/dev/null 2>&1 || die "Asterisk cannot start (missing runtime dependency?)"
-# AVX is selected by the VEX/EVEX encoding prefix, not by the register name:
-# -march=native also emits VEX-encoded xmm operations (and vzeroupper) that a
-# guest CPU without AVX cannot execute, so grepping only for ymm/zmm misses
-# them. Reject any instruction whose first byte is c4/c5 (VEX) or 62 (EVEX).
+# AVX is selected by the VEX/EVEX encoding prefix, but raw byte matching is
+# unreliable: code sections contain jump tables and literal data whose bytes
+# can start with c4/c5/62. Look only at instructions objdump actually decoded,
+# where AVX/AVX-512 mnemonics start with "v". Exclude the handful of non-AVX
+# VMX/segment instructions that also start with v.
 avx_scan() {
-    local bin=$1 disasm=/tmp/asterisk-disasm.$$
-    objdump -d "$bin" >"$disasm" 2>/dev/null \
-        || { rm -f "$disasm"; die "cannot disassemble $bin"; }
-    if grep -m5 -E '^[[:space:]]*[0-9a-f]+:[[:space:]]+(c4|c5|62)[[:space:]]' \
-        "$disasm" >&2; then
-        rm -f "$disasm"
+    local bin=$1 bad
+    objdump -d "$bin" >/dev/null 2>&1 || die "cannot disassemble $bin"
+    bad=$(objdump -d "$bin" 2>/dev/null | awk -F'\t' '
+        NF >= 3 {
+            m = $3
+            sub(/^[[:space:]]+/, "", m)
+            split(m, f, /[[:space:]]+/)
+            mn = f[1]
+            if (mn ~ /^v/ && mn !~ /^(verr|verw|vmcall|vmlaunch|vmresume|vmxoff|vmxon|vmread|vmwrite|vmptrld|vmptrst|vmclear|vmfunc|vmmcall|vmload|vmsave|invlpga)$/) {
+                print $0
+                exit 1
+            }
+        }') || true
+    if [[ -n "$bad" ]]; then
+        printf '%s\n' "$bad" >&2
         die "$bin contains AVX/AVX-512 instructions unavailable in the guest"
     fi
-    rm -f "$disasm"
 }
 avx_scan /usr/sbin/asterisk
 for module in /usr/lib/asterisk/modules/*.so; do

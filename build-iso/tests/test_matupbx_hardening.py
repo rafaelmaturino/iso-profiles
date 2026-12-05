@@ -201,8 +201,8 @@ def test_asterisk_runtime_libraries_are_checked():
     assert "avx_scan /usr/sbin/asterisk" in script, (
         "the build must reject AVX/AVX-512 instructions the QEMU guest cannot run"
     )
-    assert "(c4|c5|62)" in script, (
-        "grep for ymm/zmm misses VEX-encoded xmm ops and vzeroupper"
+    assert "mn ~ /^v/" in script and "vmcall" in script, (
+        "scan decoded AVX mnemonics, not raw c4/c5/62 bytes in jump tables"
     )
     assert "ldd /usr/sbin/asterisk" in script, (
         "the build must refuse an Asterisk binary with missing shared libraries"
