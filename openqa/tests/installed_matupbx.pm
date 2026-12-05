@@ -69,7 +69,19 @@ loop=0
 fw=0; ufw status 2>/dev/null | grep -q '^Status: active' && fw=1
 curl --silent --show-error --max-time 20 -i http://127.0.0.1/matupbx/ >/tmp/openqa-matupbx-panel.log 2>&1 || true
 tail -120 /var/log/httpd/error_log >/tmp/openqa-matupbx-httpd.log 2>&1 || true
-tail -120 /var/log/asterisk/full >/tmp/openqa-matupbx-asterisk.log 2>&1 || true
+{
+    printf '=== asterisk -rx core show version ===\n'
+    /usr/sbin/asterisk -rx 'core show version' 2>&1 || true
+    printf '=== asterisk -rx module show app_voicemail_odbc ===\n'
+    /usr/sbin/asterisk -rx 'module show like app_voicemail_odbc' 2>&1 || true
+    printf '=== systemctl status asterisk ===\n'
+    systemctl status asterisk --no-pager --lines=60 2>&1 || true
+    printf '=== journalctl asterisk ===\n'
+    journalctl --no-pager --lines=120 -u asterisk 2>&1 || true
+    printf '=== asterisk runtime ===\n'
+    ls -l /run/asterisk /var/run/asterisk 2>&1 || true
+    ss -ltnp 2>/dev/null | grep -E ':(5038|5060|8088)\b' || true
+} >/tmp/openqa-matupbx-asterisk.log 2>&1 || true
 printf '__OA_MATUPBX_FORMAT__uid=%s;provisioned=%s;secrets=%s;secrets_mode=%s;login_file=%s;login_mode=%s;setup_bad=%s;manager_bad=%s;ari_bad=%s;odbc_bad=%s;odbcini_bad=%s;odbc_driver=%s;admin=%s;grant=%s;global=%s;active=%s;enabled=%s;ast20=%s;vm=%s;panel=%s;login=%s;loop=%s;fw=%s__\n' \
     "$uid" "$provisioned" "$secrets" "$secrets_mode" "$login_file" "$login_mode" \
     "$setup_bad" "$manager_bad" "$ari_bad" "$odbc_bad" "$odbcini_bad" "$odbc_driver" \
