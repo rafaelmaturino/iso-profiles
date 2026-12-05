@@ -176,6 +176,9 @@ def test_asterisk_runtime_libraries_are_checked():
     assert "rm -f /usr/lib/liburiparser.so*" in script, (
         "a failed package removal must not leave the library for configure to find"
     )
+    assert "/tmp/liburiparser.saved" in script, (
+        "an older Asterisk in a lower image layer may still need the library"
+    )
     assert "menuselect/menuselect --disable \"$module\"" in script
     assert "res_ari" in script and "res_stasis" in script
     assert "ldd /usr/sbin/asterisk" in script, (

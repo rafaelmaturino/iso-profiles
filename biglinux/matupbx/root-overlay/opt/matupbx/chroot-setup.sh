@@ -76,7 +76,7 @@ verify_sha256() {
 # moved branch cannot change what the image ships. Update only after the
 # matching app commit is pushed (build fails loudly otherwise).
 APP_REPO="${MATUPBX_REPO_URL:-https://github.com/rafaelmaturino/matupbx.git}"
-APP_COMMIT="${MATUPBX_COMMIT:-c205802577a16260e635e6e2ae458263c09c6d74}"
+APP_COMMIT="${MATUPBX_COMMIT:-6a2e838fa7e0606372cc89da5fa9b0997b4abda9}"
 AST_VERSION="${MATUPBX_ASTERISK_VER:-20.22.0}"
 AST_URL="https://downloads.asterisk.org/pub/telephony/asterisk/asterisk-${AST_VERSION}.tar.gz"
 # sha256 of asterisk-20.22.0.tar.gz (upstream release tarballs are immutable).
@@ -140,8 +140,13 @@ pacman -S --noconfirm --needed \
     apache php-apache php-gd php-odbc unixodbc mariadb sox wget curl git ca-certificates
 
 # MatuPBX uses AMI, not ARI. Removing uriparser before Asterisk configure keeps
-# the main binary from linking a library that the installed system may not
-# retain; ARI modules are disabled below.
+# the newly built binary from linking it; ARI modules are disabled below. Save
+# the library first: an older Asterisk carried by a lower image layer can still
+# need it, and a file not owned by pacman survives the orphan cleanup.
+uriparser_lib=$(find /usr/lib -maxdepth 1 -name 'liburiparser.so.1.*' -type f | head -1)
+if [[ -n "$uriparser_lib" ]]; then
+    cp -a "$uriparser_lib" /tmp/liburiparser.saved
+fi
 pacman -Rdd --noconfirm uriparser >/dev/null 2>&1 || true
 rm -f /usr/lib/liburiparser.so* /usr/lib/pkgconfig/liburiparser.pc
 ldconfig
@@ -394,6 +399,13 @@ fi
 missing_libs=$(ldd /usr/sbin/asterisk 2>/dev/null | awk '/not found/{print $1}' | sort -u) || true
 [[ -z "$missing_libs" ]] || die "Asterisk has missing shared libraries: $missing_libs"
 /usr/sbin/asterisk -V >/dev/null 2>&1 || die "Asterisk cannot start (missing runtime dependency?)"
+if [[ -f /tmp/liburiparser.saved && -n "${uriparser_lib:-}" ]]; then
+    uriparser_name=$(basename "$uriparser_lib")
+    install -Dm755 /tmp/liburiparser.saved "/usr/lib/$uriparser_name"
+    ln -sfn "$uriparser_name" /usr/lib/liburiparser.so.1
+    ldconfig
+    rm -f /tmp/liburiparser.saved
+fi
 
 # Runtime user for the systemd unit. The group must exist before useradd -g,
 # otherwise the first attempt fails and the fallback creates the group anyway.
