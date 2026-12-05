@@ -31,6 +31,32 @@ sub use_installed_credentials {
     $credentials = 'installed';
 }
 
+# The live user is not always "biglinux": BigLinux editions choose their own
+# name in profile.conf (xivastudio and matupbx are examples). Reading the
+# tested profile keeps the gate aligned with the image instead of forcing every
+# edition back to the KDE name.
+sub live_credentials {
+    my $edition = testapi::get_var('BIGLINUX_EDITION', '');
+    if (!$edition) {
+        my $iso = testapi::get_var('BIGLINUX_ISO_FILENAME', '');
+        $edition = $1 if $iso =~ /^biglinux_([a-z0-9]+)_/;
+    }
+    if (defined $edition && $edition =~ /^[a-z0-9]+$/) {
+        my $case_dir = testapi::get_var('CASEDIR', $ENV{CASEDIR} // '/case');
+        my $profile = "$case_dir/biglinux/$edition/profile.conf";
+        if (open my $handle, '<', $profile) {
+            my %values;
+            while (my $line = <$handle>) {
+                $values{$1} = $2 if $line =~ /^\s*(username|password)\s*=\s*"([^"]*)"/;
+            }
+            close $handle;
+            return ($values{username}, $values{password})
+              if defined $values{username} && defined $values{password};
+        }
+    }
+    return ('biglinux', 'biglinux');
+}
+
 sub activate_console ($self, $console, @) {
     return unless $console eq 'user-virtio-terminal';
     my $mode = $credentials;
@@ -42,10 +68,13 @@ sub activate_console ($self, $console, @) {
     # the freshly installed system, not just for a getty to respawn.
     defined testapi::wait_serial('login:', timeout => 180)
       or die 'serial console did not show a login prompt';
-    my ($user, $password) = ('biglinux', 'biglinux');
+    my ($user, $password);
     if ($mode eq 'installed') {
         $user = testapi::get_required_var('BIGLINUX_TEST_USER');
         $password = biglinux->test_password;
+    }
+    else {
+        ($user, $password) = live_credentials();
     }
 
     testapi::type_string $user;
