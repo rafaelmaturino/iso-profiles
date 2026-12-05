@@ -386,3 +386,15 @@ def test_serial_command_helper_drops_the_heredoc_trailing_newline():
         "a heredoc carries a trailing newline; appending '; code=$?' then "
         "starts a line with ';' and bash rejects the whole wrapped command"
     )
+
+
+def test_installer_pulls_getty_target_into_the_installed_system():
+    text = _text(INSTALLER)
+
+    assert (
+        'ln -sfn /usr/lib/systemd/system/getty.target \\\n'
+        '    "$TARGET/etc/systemd/system/multi-user.target.wants/getty.target"'
+    ) in text, "getty.target has no [Install]; multi-user.target must want it"
+    assert 'serial-getty@hvc0.service serial-getty@hvc1.service' in text, (
+        "the installed system is administered over the serial console"
+    )
