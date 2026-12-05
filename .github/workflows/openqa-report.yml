@@ -20,6 +20,11 @@ on:
       artifact_pattern:
         required: true
         type: string
+      application_shards:
+        description: Number of desktop application shards the edition expects
+        required: false
+        type: string
+        default: ''
     outputs:
       verdict:
         description: Test verdict, independent of successful report publication
@@ -42,6 +47,7 @@ jobs:
       REPORT_NAME: release-gate
       REPORT_NEEDS_JSON: ${{ inputs.execution_context }}
       REPORT_EXPECTED_PLANS: ${{ inputs.expected_plans }}
+      REPORT_APPLICATION_SHARDS: ${{ inputs.application_shards }}
     steps:
       - name: Initialize emergency workflow report
         if: ${{ always() }}

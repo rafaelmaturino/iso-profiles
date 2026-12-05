@@ -88,6 +88,12 @@ def environment_context() -> dict[str, Any]:
                                     if isinstance(p, dict) and isinstance(p.get("name"), str)]
     except (ValueError, TypeError):
         result["jobs"]["invalid-plan-context"] = {"result": "unknown"}
+    # A single-edition terminal image has no .desktop inventory, so its
+    # applications-aggregate job is intentionally skipped. Persist the shard
+    # count so the outcome reader can tell "not applicable" from "missing".
+    shards = os.environ.get("REPORT_APPLICATION_SHARDS", "").strip()
+    if shards.isdigit():
+        result["application_shards"] = int(shards)
     return result
 
 
@@ -191,7 +197,14 @@ def summarize(root: Path, context: dict[str, Any] | None = None) -> dict[str, An
                 statuses.append("unknown")
                 continue
             value = normalize(item.get("result"))
-            value = "unknown" if value == "skipped" else value
+            if value == "skipped":
+                # The terminal editions ship no desktop, so the application
+                # coverage job is skipped on purpose. With zero expected shards
+                # that is "not applicable", not missing evidence.
+                if job == "applications-aggregate" and current.get("application_shards") == 0:
+                    statuses.append("skipped")
+                    continue
+                value = "unknown"
             statuses.append(value)
             if value != "ok":
                 problems.append(f"{name} / job {job}: {item.get('result', 'unknown')}")

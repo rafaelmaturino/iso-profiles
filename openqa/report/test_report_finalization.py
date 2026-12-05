@@ -114,6 +114,40 @@ class OutcomeTests(unittest.TestCase):
         self.assertNotIn("SECRET", text)
         self.assertNotIn("outputs", text)
 
+    def test_skipped_application_aggregate_is_not_applicable_without_shards(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            fixture(root)
+            result = summarize(root, {
+                "jobs": {
+                    "static": {"result": "success"},
+                    "plan": {"result": "success"},
+                    "applications-aggregate": {"result": "skipped"},
+                },
+                "application_shards": 0,
+            })
+            self.assertEqual(result["result"], "ok")
+            self.assertFalse(any("applications-aggregate" in problem
+                                 for problem in result["problems"]))
+
+    def test_skipped_application_aggregate_is_unknown_with_shards(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            fixture(root)
+            result = summarize(root, {
+                "jobs": {"applications-aggregate": {"result": "skipped"}},
+                "application_shards": 4,
+            })
+            self.assertEqual(result["result"], "unknown")
+            self.assertTrue(any("applications-aggregate" in problem
+                                for problem in result["problems"]))
+
+    def test_application_shard_count_is_persisted_without_other_outputs(self):
+        with patch.dict(os.environ, {"REPORT_APPLICATION_SHARDS": "0"}):
+            context = environment_context()
+        self.assertEqual(context["application_shards"], 0)
+        self.assertNotIn("outputs", json.dumps(context))
+
     def test_latest_attempt_is_numeric_and_does_not_select_older_success(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
