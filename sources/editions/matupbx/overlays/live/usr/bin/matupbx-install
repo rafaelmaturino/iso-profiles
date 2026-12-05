@@ -296,11 +296,16 @@ if [[ -n "$desktopfs_sfs" ]]; then
     umount "$WORK/desktopfs"
 fi
 
-# The live session's volatile state must never leak into the target.
+# The live session's volatile state must never leak into the target. Keep the
+# /var/log directory tree: packages create it with the owner each service needs
+# (httpd and asterisk open their logs as their own user), and removing the
+# directories makes those services fail on first boot. Only the files inside
+# are build or live leftovers.
 rm -rf "$TARGET"/home/* "$TARGET"/root/.bash_history "$TARGET"/tmp/* \
-    "$TARGET"/var/tmp/* "$TARGET"/var/log/* "$TARGET"/etc/machine-id \
+    "$TARGET"/var/tmp/* "$TARGET"/etc/machine-id \
     "$TARGET"/etc/ssh/ssh_host_* "$TARGET"/var/lib/systemd/random-seed \
     2>/dev/null || true
+find "$TARGET/var/log" -mindepth 1 -type f -delete 2>/dev/null || true
 install -d -m 0755 "$TARGET/home" "$TARGET/tmp" "$TARGET/var/tmp" \
     "$TARGET/var/log/matupbx" "$TARGET/var/lib/dbus"
 : >"$TARGET/etc/machine-id"

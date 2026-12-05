@@ -350,3 +350,39 @@ def test_generated_edition_matches_the_canonical_overlay():
         assert canonical.read_text(encoding="utf-8") == generated.read_text(encoding="utf-8"), (
             f"{relative} drifted between sources/editions/matupbx and biglinux/matupbx"
         )
+
+
+INSTALLER = ROOT / "biglinux/matupbx/live-overlay/usr/bin/matupbx-install"
+
+
+def test_installer_creates_the_squashfs_mount_points_before_mounting():
+    text = _text(INSTALLER)
+
+    assert 'install -d -m 0755 "$WORK" "$WORK/rootfs" "$WORK/desktopfs"' in text, (
+        "mount -t squashfs fails when $WORK/rootfs or $WORK/desktopfs does not exist"
+    )
+    assert 'install -d -m 0755 "$TARGET/run/udev"' in text, (
+        "the tmpfs on $TARGET/run hides the udev directory created before it, "
+        "so the bind mount needs the directory recreated"
+    )
+
+
+def test_installer_keeps_service_log_directories():
+    text = _text(INSTALLER)
+
+    assert 'rm -rf "$TARGET"/var/log/*' not in text, (
+        "deleting /var/log/* removes the directories httpd and asterisk need "
+        "to open their logs, and they fail on first boot"
+    )
+    assert 'find "$TARGET/var/log" -mindepth 1 -type f -delete' in text, (
+        "clear the log files but keep the directory tree and its ownership"
+    )
+
+
+def test_serial_command_helper_drops_the_heredoc_trailing_newline():
+    atspi = _text(ROOT / "openqa/lib/atspi.pm")
+
+    assert "chomp $command;" in atspi, (
+        "a heredoc carries a trailing newline; appending '; code=$?' then "
+        "starts a line with ';' and bash rejects the whole wrapped command"
+    )
