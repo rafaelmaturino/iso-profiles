@@ -74,6 +74,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
+      - name: Invalidate stale MatuPBX layer caches
+        if: ${{ inputs.edition == 'matupbx' }}
+        run: |
+          set -euo pipefail
+          # The cached desktopfs/livefs can contain an Asterisk binary built
+          # for the runner CPU before chroot-setup. Rebuild the three layers
+          # from the current recipe instead of letting an old file win.
+          rm -rf /var/lib/manjaro-tools/buildiso/matupbx
+
       - name: Build the ISO
         env:
           EDITION: ${{ inputs.edition }}
