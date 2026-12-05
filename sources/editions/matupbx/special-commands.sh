@@ -82,6 +82,11 @@ fi
 if [[ -f biglinux/matupbx/live-overlay/etc/sddm.conf ]]; then
     # Anchored: an unanchored /User=/ also matches RememberLastUser=.
     sed -i '/^User=/s/.*/User=matupbx/' biglinux/matupbx/live-overlay/etc/sddm.conf
+    # biglinux-livecd ships livecd.desktop (X11) and livecdWayland.desktop.
+    # The openQA gate deliberately requires the delivered Wayland session, and
+    # BigLinux is dropping X11, so the live media must start the Wayland one.
+    sed -i '/^Session=/s/.*/Session=livecdWayland.desktop/' \
+        biglinux/matupbx/live-overlay/etc/sddm.conf
 fi
 if [[ -f biglinux/matupbx/live-overlay/etc/lxdm/lxdm.conf ]]; then
     sed -i '/autologin=/s/autologin=.*/autologin=matupbx/' biglinux/matupbx/live-overlay/etc/lxdm/lxdm.conf

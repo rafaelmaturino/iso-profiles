@@ -170,6 +170,21 @@ def test_installer_directories_are_not_served():
         ), f"{directory}/ must not be served"
 
 
+def test_live_session_starts_the_wayland_variant():
+    sddm = ROOT / "biglinux/matupbx/live-overlay/etc/sddm.conf"
+    text = _text(sddm)
+
+    assert "Session=livecdWayland.desktop" in text, (
+        "biglinux-livecd ships livecd.desktop (X11) and livecdWayland.desktop; "
+        "the gate requires the delivered Wayland session"
+    )
+    assert "User=matupbx" in text
+    generator = _text(ROOT / "sources/editions/matupbx/special-commands.sh")
+    assert "Session=livecdWayland.desktop" in generator, (
+        "the profile generator must keep the Wayland session after a regeneration"
+    )
+
+
 def test_first_boot_units_have_enough_time():
     for unit in (PROVISION_UNIT, INIT_UNIT):
         assert "TimeoutStartSec=300" in _text(unit), (
