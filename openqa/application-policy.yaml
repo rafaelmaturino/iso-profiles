@@ -215,6 +215,10 @@ exclude:
     reason: >-
       Orca says nothing when the BigRecorder window opens; known
       accessibility gap in the app, tracked upstream
+  - desktop_id: br.com.biglinux.BigNetScreen.desktop
+    reason: >-
+      Orca says nothing when the BigNetScreen window opens; known
+      accessibility gap in the app, tracked upstream
 
 aliases:
   - desktop_id: org.kde.plasma.settings.open.desktop
