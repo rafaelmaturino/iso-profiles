@@ -76,7 +76,7 @@ verify_sha256() {
 # moved branch cannot change what the image ships. Update only after the
 # matching app commit is pushed (build fails loudly otherwise).
 APP_REPO="${MATUPBX_REPO_URL:-https://github.com/rafaelmaturino/matupbx.git}"
-APP_COMMIT="${MATUPBX_COMMIT:-7b33c35bc24865d9f9e0e01d98baa29ac558ab14}"
+APP_COMMIT="${MATUPBX_COMMIT:-f40a7e8ba1d207ac09b5beaf0ef3c799c3858c36}"
 AST_VERSION="${MATUPBX_ASTERISK_VER:-20.22.0}"
 AST_URL="https://downloads.asterisk.org/pub/telephony/asterisk/asterisk-${AST_VERSION}.tar.gz"
 # sha256 of asterisk-20.22.0.tar.gz (upstream release tarballs are immutable).
@@ -138,6 +138,7 @@ fi
 log "installing runtime packages"
 pacman -S --noconfirm --needed \
     apache php-apache php-gd php-odbc unixodbc mariadb sox wget curl git ca-certificates
+    uriparser
 
 # Arch's php.ini enables only curl and zip. The application needs PDO MySQL
 # (Zend_Db) and mysqli (cidades/estados); without them the panel returns 500.
@@ -375,6 +376,9 @@ if [[ ! -x /usr/sbin/asterisk ]]; then
     rm -rf /tmp/asterisk /tmp/asterisk.tar.gz
 fi
 [[ -x /usr/sbin/asterisk ]] || die "asterisk binary missing after build"
+missing_libs=$(ldd /usr/sbin/asterisk 2>/dev/null | awk '/not found/{print $1}' | sort -u) || true
+[[ -z "$missing_libs" ]] || die "Asterisk has missing shared libraries: $missing_libs"
+/usr/sbin/asterisk -V >/dev/null 2>&1 || die "Asterisk cannot start (missing runtime dependency?)"
 
 # Runtime user for the systemd unit. The group must exist before useradd -g,
 # otherwise the first attempt fails and the fallback creates the group anyway.

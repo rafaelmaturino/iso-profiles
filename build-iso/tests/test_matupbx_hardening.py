@@ -167,6 +167,16 @@ def test_installer_directories_are_not_served():
         ), f"{directory}/ must not be served"
 
 
+def test_asterisk_runtime_libraries_are_checked():
+    script = _text(CHROOT_SETUP)
+
+    assert "uriparser" in script, "Asterisk links liburiparser at runtime"
+    assert "ldd /usr/sbin/asterisk" in script, (
+        "the build must refuse an Asterisk binary with missing shared libraries"
+    )
+    assert "/usr/sbin/asterisk -V" in script
+
+
 def test_asterisk_gets_a_runtime_directory():
     script = _text(CHROOT_SETUP)
 
