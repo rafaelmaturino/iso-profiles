@@ -49,6 +49,12 @@ fi
     efibootmgr -v 2>&1 || true
     printf 'systemctl --failed --no-legend:\n'
     printf '%s\n' "$failed_unit_list"
+    for unit in $(printf '%s\n' "$failed_unit_list" | awk 'NF {print $1}'); do
+        printf '\n===== %s =====\n' "$unit"
+        systemctl status "$unit" --no-pager --lines=40 2>&1 || true
+        sudo -n journalctl --no-pager --lines=120 -u "$unit" 2>&1 || \
+            journalctl --no-pager --lines=120 -u "$unit" 2>&1 || true
+    done
     printf 'big-release: %s\n' "$release_present"
     printf 'failed units: %s\n' "$failed_units"
     printf 'brave executable: %s\n' "$brave_present"

@@ -484,21 +484,38 @@ wait "$MYSQL_PID" 2>/dev/null || true
 
 # --- 9. httpd ----------------------------------------------------------------
 log "configuring Apache"
+# libphp is not thread-safe: the package's libphp.so only works with the
+# prefork MPM, and the stock Arch config enables event.
+sed -i -E 's|^([[:space:]]*)LoadModule mpm_event_module|#\1LoadModule mpm_event_module|' \
+    /etc/httpd/conf/httpd.conf
+sed -i -E 's|^[[:space:]]*#[[:space:]]*LoadModule mpm_prefork_module|LoadModule mpm_prefork_module|' \
+    /etc/httpd/conf/httpd.conf
+if ! grep -qE '^[[:space:]]*LoadModule mpm_prefork_module' /etc/httpd/conf/httpd.conf; then
+    echo 'LoadModule mpm_prefork_module modules/mod_mpm_prefork.so' >> /etc/httpd/conf/httpd.conf
+fi
+
+# php-apache ships the handler file but not the module load. Both, and the
+# include of matupbx.conf's php_value directives, must come after the module.
+grep -qE '^[[:space:]]*LoadModule php_module' /etc/httpd/conf/httpd.conf || \
+    echo 'LoadModule php_module modules/libphp.so' >> /etc/httpd/conf/httpd.conf
+grep -qE '^[[:space:]]*AddHandler php-script' /etc/httpd/conf/httpd.conf || \
+    echo 'AddHandler php-script .php' >> /etc/httpd/conf/httpd.conf
+if [[ -f /etc/httpd/conf/extra/php_module.conf ]]; then
+    grep -qE '^[[:space:]]*Include conf/extra/php_module.conf' /etc/httpd/conf/httpd.conf || \
+        echo 'Include conf/extra/php_module.conf' >> /etc/httpd/conf/httpd.conf
+else
+    {
+        echo '<FilesMatch "\.php$">'
+        echo '    SetHandler application/x-httpd-php'
+        echo '</FilesMatch>'
+    } >> /etc/httpd/conf/httpd.conf
+fi
 if ! grep -q 'Include conf/matupbx.conf' /etc/httpd/conf/httpd.conf; then
     echo 'Include conf/matupbx.conf' >> /etc/httpd/conf/httpd.conf
 fi
-if ! grep -q 'php_module\|php7_module' /etc/httpd/conf/httpd.conf; then
-    if [[ -f /etc/httpd/conf/extra/php_module.conf ]]; then
-        grep -q 'Include conf/extra/php_module.conf' /etc/httpd/conf/httpd.conf || \
-            echo 'Include conf/extra/php_module.conf' >> /etc/httpd/conf/httpd.conf
-    else
-        {
-            echo 'LoadModule php_module modules/libphp.so'
-            echo '<FilesMatch "\.php$">'
-            echo '    SetHandler application/x-httpd-php'
-            echo '</FilesMatch>'
-        } >> /etc/httpd/conf/httpd.conf
-    fi
+if ! /usr/bin/httpd -t >/tmp/matupbx-httpd-test.log 2>&1; then
+    cat /tmp/matupbx-httpd-test.log >&2
+    die 'Apache configuration test failed'
 fi
 
 # Identity for the installed system (calamares may still override it).

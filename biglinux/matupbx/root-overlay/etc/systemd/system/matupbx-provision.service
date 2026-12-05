@@ -19,16 +19,16 @@ TimeoutStartSec=300
 ExecCondition=/bin/sh -c 'case "$(findmnt -n -o FSTYPE / 2>/dev/null)" in overlay|squashfs) exit 1;; esac; exit 0'
 ExecStart=/opt/matupbx/matupbx-provision.sh
 RemainAfterExit=yes
-# The script legitimately edits system configuration, so the sandbox has to
-# allow those writes explicitly. ProtectSystem=full would otherwise make /etc
-# read-only before the first line runs.
+# The script legitimately edits system configuration and runs ufw. ProtectSystem=yes
+# keeps /usr and /boot read-only without making the whole of /etc read-only, which
+# the ufw and Asterisk writes need.
 StateDirectory=matupbx
 StateDirectoryMode=0700
 RuntimeDirectory=ufw
 RuntimeDirectoryMode=0755
-ProtectSystem=full
+ProtectSystem=yes
 ProtectHome=true
-ReadWritePaths=/etc/matupbx /etc/asterisk /etc/odbc.ini /etc/ufw /run/ufw
+Environment=HOME=/var/lib/matupbx
 PrivateTmp=true
 NoNewPrivileges=true
 ProtectControlGroups=true

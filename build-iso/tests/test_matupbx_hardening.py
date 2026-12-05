@@ -63,23 +63,15 @@ def test_provisioning_unit_can_write_the_files_it_owns():
 
     for unit in units:
         text = _text(unit)
-        assert "ProtectSystem=full" in text, f"{unit} must keep the filesystem hardened"
+        # full would make /etc read-only; the script must write Asterisk, ODBC
+        # and ufw configuration. yes still protects /usr and /boot.
+        assert "ProtectSystem=yes" in text, f"{unit} must keep system binaries read-only"
         assert "ProtectHome=true" in text, f"{unit} must keep /home and /root protected"
         assert "StateDirectory=matupbx" in text, f"{unit} needs /var/lib/matupbx"
         assert "RuntimeDirectory=ufw" in text, f"{unit} needs a writable /run/ufw"
-        writable = next(
-            (line for line in text.splitlines() if line.startswith("ReadWritePaths=")),
-            "",
+        assert "Environment=HOME=/var/lib/matupbx" in text, (
+            f"{unit} must not depend on /root while ProtectHome=true"
         )
-        assert writable, f"{unit} must allow the paths provisioning rewrites"
-        for path in (
-            "/etc/matupbx",
-            "/etc/asterisk",
-            "/etc/odbc.ini",
-            "/etc/ufw",
-            "/run/ufw",
-        ):
-            assert path in writable, f"{unit} must make {path} writable"
 
     script = _text(PROVISION)
     assert "FIRST_LOGIN=/var/lib/matupbx/first-login.txt" in script, (
@@ -173,6 +165,21 @@ def test_installer_directories_are_not_served():
             rf'<Directory "/var/www/html/matupbx/{directory}">\s*Require all denied',
             conf,
         ), f"{directory}/ must not be served"
+
+
+def test_apache_uses_prefork_and_loads_php_module():
+    script = _text(CHROOT_SETUP)
+
+    assert "LoadModule mpm_prefork_module" in script, (
+        "libphp.so only works with the prefork MPM; the stock Arch config uses event"
+    )
+    assert "LoadModule php_module" in script, (
+        "php_module.conf only contains the handler; the module itself must be loaded"
+    )
+    assert "Include conf/extra/php_module.conf" in script
+    assert "/usr/bin/httpd -t" in script, (
+        "the build must fail on an invalid Apache configuration instead of shipping a broken httpd.service"
+    )
 
 
 def test_runtime_services_are_enabled_after_installation():
