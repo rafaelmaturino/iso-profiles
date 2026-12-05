@@ -277,7 +277,7 @@ if [[ "$firmware" == uefi ]]; then
     mount "$esp_partition" "$TARGET/boot/efi"
 fi
 
-install -d -m 0755 "$WORK"
+install -d -m 0755 "$WORK" "$WORK/rootfs" "$WORK/desktopfs"
 log "copying rootfs"
 mount -t squashfs -o loop,ro "$rootfs_sfs" "$WORK/rootfs" >>"$LOG" 2>&1
 rsync -aHAXSr --numeric-ids --filter='-x trusted.overlay.*' \
@@ -330,7 +330,11 @@ mount --bind /dev/pts "$TARGET/dev/pts"
 mount -t proc proc "$TARGET/proc"
 mount -t sysfs sys "$TARGET/sys"
 mount -t tmpfs tmpfs "$TARGET/run"
-mount --bind /run/udev "$TARGET/run/udev"
+# The tmpfs hides the directory created before the mount; recreate it before
+# binding udev into the target (grub-install and mkinitcpio tolerate its
+# absence, so a bind failure is not fatal).
+install -d -m 0755 "$TARGET/run/udev"
+mount --bind /run/udev "$TARGET/run/udev" 2>/dev/null || true
 if [[ "$firmware" == uefi ]]; then
     install -d -m 0755 "$TARGET/sys/firmware/efi/efivars"
     mount --bind /sys/firmware/efi/efivars "$TARGET/sys/firmware/efi/efivars"
