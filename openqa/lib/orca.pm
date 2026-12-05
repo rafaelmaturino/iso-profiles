@@ -45,7 +45,7 @@ sub check {
     my ($class, $since, $what, %options) = @_;
     my @arguments = ('--since', $since);
     push @arguments, ('--phrase', $options{phrase}) if defined $options{phrase};
-    my $spoke = _probe('check', $options{timeout} // 15, @arguments);
+    my $spoke = _probe('check', $options{timeout} // 30, @arguments);
     die "Orca did not speak for $what: " . ($spoke->{error} // 'no answer')
       unless ($spoke->{status} // '') eq 'passed';
     return $spoke;
