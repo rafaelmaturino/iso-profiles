@@ -1,1 +1,5 @@
-/usr/lib/systemd/system/multi-user.target
+[Unit]
+Description=MatuPBX live terminal target
+Requires=multi-user.target
+After=multi-user.target
+AllowIsolate=yes
