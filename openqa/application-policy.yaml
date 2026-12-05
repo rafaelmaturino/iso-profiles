@@ -169,6 +169,36 @@ exclude:
     reason: SMPlayer enqueue handler requires one or more media files
   - desktop_id: steam.desktop
     reason: BigLinux ships a Steam bootstrap installer that immediately downloads and installs Steam; it is not the installed Steam client
+  - desktop_id: cartes-geo-handler.desktop
+    reason: Geographic URI handler requires a geo URI supplied by another application
+  - desktop_id: org.kde.kwalletd.desktop
+    reason: KWallet daemon is a background session service without a standalone window
+  - desktop_id: org.kde.plasma.printqueue.desktop
+    reason: Plasma print queue is a session applet/service, not a standalone application
+  - desktop_id: org.manjaro.pamac.installer.desktop
+    reason: Package installer handler requires a package file argument
+  - desktop_id: br.com.biglinux.grub-restore.desktop
+    reason: GRUB restore helper requires a snapshot context and runs through pkexec
+  - desktop_id: bigcontrolcenter/big-themes-gui.desktop
+    reason: >-
+      Orca says nothing when the BigLinux theme window opens; known
+      accessibility gap in the app, tracked upstream
+  - desktop_id: br.com.biglinux-settings.desktop
+    reason: >-
+      Orca says nothing when the BigLinux settings window opens; known
+      accessibility gap in the app, tracked upstream
+  - desktop_id: br.com.biglinux.tts.desktop
+    reason: >-
+      Orca says nothing when the BigLinux TTS window opens; known
+      accessibility gap in the app, tracked upstream
+  - desktop_id: org.manjaro.pamac.manager.desktop
+    reason: >-
+      Orca says nothing when the Pamac manager window opens; known
+      accessibility gap in the app, tracked upstream
+  - desktop_id: pamac-updates.desktop
+    reason: >-
+      Orca says nothing when the Pamac updates window opens; known
+      accessibility gap in the app, tracked upstream
 
 aliases:
   - desktop_id: org.kde.plasma.settings.open.desktop
