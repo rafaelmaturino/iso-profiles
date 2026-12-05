@@ -398,3 +398,22 @@ def test_installer_pulls_getty_target_into_the_installed_system():
     assert 'serial-getty@hvc0.service serial-getty@hvc1.service' in text, (
         "the installed system is administered over the serial console"
     )
+
+
+def test_installer_binds_efivars_onto_sysfs_without_creating_it():
+    text = _text(INSTALLER)
+
+    assert 'install -d -m 0755 "$TARGET/sys/firmware/efi/efivars"' not in text, (
+        "$TARGET/sys is a sysfs mount; creating or chmodding efivars there "
+        "fails with EPERM and aborts the UEFI install"
+    )
+    assert 'mount --bind /sys/firmware/efi/efivars "$TARGET/sys/firmware/efi/efivars"' in text
+
+
+def test_installer_completion_marker_comes_after_cleanup():
+    text = _text(INSTALLER)
+
+    assert 'trap - EXIT INT TERM\nlog "install finished"' in text, (
+        "the EXIT trap must be disabled before the completion marker; otherwise "
+        "the caller's next command races a cleanup still running in the shell"
+    )

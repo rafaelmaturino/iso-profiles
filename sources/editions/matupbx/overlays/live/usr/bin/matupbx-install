@@ -341,7 +341,9 @@ mount -t tmpfs tmpfs "$TARGET/run"
 install -d -m 0755 "$TARGET/run/udev"
 mount --bind /run/udev "$TARGET/run/udev" 2>/dev/null || true
 if [[ "$firmware" == uefi ]]; then
-    install -d -m 0755 "$TARGET/sys/firmware/efi/efivars"
+    # $TARGET/sys is a fresh sysfs, not a directory tree: efivars already
+    # exists there and cannot be created or chmodded. Bind the host's efivars
+    # onto the existing sysfs path instead.
     mount --bind /sys/firmware/efi/efivars "$TARGET/sys/firmware/efi/efivars"
 fi
 
@@ -423,6 +425,11 @@ umount_target
 umount "$WORK" 2>/dev/null || true
 rm -rf "$WORK"
 
+# The target is unmounted and the rsync data is on disk. Do not let the EXIT
+# trap repeat the cleanup after the completion marker: the caller types its
+# next command as soon as it sees the marker, and a cleanup still running in
+# the background makes that command race the shell prompt.
+trap - EXIT INT TERM
 log "install finished"
 printf '__MATUPBX_INSTALL_DONE__\n'
 

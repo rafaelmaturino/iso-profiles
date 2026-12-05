@@ -46,16 +46,29 @@ sub run {
     die 'the terminal installer returned no completion marker' unless defined $result;
     die "the terminal installer failed: $result" if $result =~ /FAILED/;
 
+    # The marker is the last thing the installer writes: do not type into the
+    # tty until the shell owns it again, or the command is echoed by the tty
+    # while the installer's cleanup still runs and is lost with the prompt.
+    # The extra Enter guarantees a prompt after the marker instead of matching
+    # one that a previous wait may have consumed.
+    send_key 'ret';
+    wait_serial qr/\n# $/, timeout => 120;
+
     eval {
         atspi->run_command(
-            'sudo -n cp /var/log/matupbx-install.log /tmp/matupbx-install.log', 30);
+            'sudo -n cp /var/log/matupbx-install.log /tmp/matupbx-install.log', 60);
         atspi->upload_guest_file('/tmp/matupbx-install.log', 'matupbx-install.log');
     };
 
     # QEMU boots the live medium only once (-boot once=d), so this reaches the
-    # installed disk. installed_boot waits for the authenticated console.
-    type_string 'sudo -n systemctl reboot';
-    send_key 'ret';
+    # installed disk. Schedule the reboot with a transient timer: the command
+    # returns before the console is reset, and the timer runs independently of
+    # the serial session. A bare "systemctl reboot" typed just before
+    # reset_consoles is discarded with the console buffer.
+    my $reboot = atspi->run_command(
+        'sudo -n systemd-run --on-active=2 --unit=openqa-reboot systemctl reboot', 30);
+    die 'could not schedule the reboot of the live medium'
+      unless defined $reboot && $reboot == 0;
     reset_consoles;
 }
 
