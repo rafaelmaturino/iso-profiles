@@ -13,25 +13,25 @@ sub test_flags {
 sub run {
     select_console 'user-virtio-terminal';
 
-    my $probe = <<'SHELL';
-set -e
-test -x /usr/bin/matupbx-install
-command -v dialog >/dev/null
-command -v sgdisk >/dev/null
-command -v partprobe >/dev/null
-command -v rsync >/dev/null
-command -v chroot >/dev/null
-command -v genfstab >/dev/null
-command -v unsquashfs >/dev/null
-command -v mkfs.ext4 >/dev/null
-command -v mkfs.vfat >/dev/null
-test ! -x /usr/sbin/sddm
-test ! -x /usr/bin/calamares
-! pgrep -x sddm >/dev/null 2>&1
-! pgrep -x plasmashell >/dev/null 2>&1
-systemctl is-active --quiet multi-user.target
-sudo -n /usr/bin/matupbx-install --check
-SHELL
+    my @checks = (
+        'test -x /usr/bin/matupbx-install',
+        'command -v dialog >/dev/null',
+        'command -v sgdisk >/dev/null',
+        'command -v partprobe >/dev/null',
+        'command -v rsync >/dev/null',
+        'command -v chroot >/dev/null',
+        'command -v genfstab >/dev/null',
+        'command -v unsquashfs >/dev/null',
+        'command -v mkfs.ext4 >/dev/null',
+        'command -v mkfs.vfat >/dev/null',
+        'test ! -x /usr/sbin/sddm',
+        'test ! -x /usr/bin/calamares',
+        '! pgrep -x sddm >/dev/null 2>&1',
+        '! pgrep -x plasmashell >/dev/null 2>&1',
+        'systemctl is-active --quiet multi-user.target',
+        'sudo -n /usr/bin/matupbx-install --check',
+    );
+    my $probe = join ' && ', @checks;
 
     my $exit = atspi->run_command($probe, 180);
     die 'the live medium is not terminal-only or is missing installer tools'

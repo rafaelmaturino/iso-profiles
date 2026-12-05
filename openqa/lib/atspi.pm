@@ -1057,6 +1057,10 @@ sub _wait_for_exit_command {
 
 sub _run_guest_command {
     my ($command, $timeout) = @_;
+    # A heredoc probe keeps the newline before the terminator. Appending
+    # "; code=$?" then starts a line with ";" and bash rejects the whole
+    # block, so the trailing newline is dropped before wrapping.
+    chomp $command;
     my $marker = sprintf('__OA_COMMAND_DONE_%d_%d__', $$, int(time * 1000) % 1_000_000);
     my $status_marker = sprintf('__OA_COMMAND_STATUS_%d_%d__', $$, int(time * 1000) % 1_000_000);
     my $wrapped = '{ ' . $command . '; code=$?; printf '
