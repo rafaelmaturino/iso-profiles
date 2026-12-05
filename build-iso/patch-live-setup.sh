@@ -34,6 +34,16 @@ set -euo pipefail
 image_lib=/usr/lib/manjaro-tools/util-iso-image.sh
 [[ -f "$image_lib" ]] || exit 0
 
+# Copy overlays without dereferencing symlinks. The upstream copy_overlay uses
+# `cp -LR`, which turns systemd .wants/*.service symlinks into regular files;
+# systemd then ignores the dependency and the live medium has no getty. The
+# overlays are copied into the guest, so absolute targets like
+# /usr/lib/systemd/system/getty@.service are correct there.
+if grep -qF 'cp -LR $1/* $2' "$image_lib"; then
+    sed -i 's|cp -LR \$1/\* \$2|cp -a --no-preserve=ownership $1/* $2|g' "$image_lib"
+fi
+grep -qF 'cp -a --no-preserve=ownership $1/* $2' "$image_lib"
+
 # Idempotent: build-iso.sh may reinstall manjaro-tools and re-run this patch in
 # one job, and appending the function twice would break the library.
 if grep -q '^mkiso_live_setup()' "$image_lib"; then
