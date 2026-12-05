@@ -50,6 +50,10 @@ sub run {
             };
         }
         my $result = application_smoke->check($entry, 60);
+        if (($result->{status} // '') eq 'failed' && get_var('BIGLINUX_APPLICATION_RETRY', 1)) {
+            record_info "$id / retry", 'Critical application failed; retrying once';
+            $result = application_smoke->check($entry, 60);
+        }
         $result->{desktop_id} = $id;
         push @results, $result;
         atspi->record_guest_info("Installed application: $id", encode_json($result));

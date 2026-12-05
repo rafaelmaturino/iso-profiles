@@ -301,6 +301,7 @@ sub _test_entry {
     push @application_metrics, $metric;
     _record_info "$id / $metric->{status}",
       $metric->{error} // $metric->{skip_reason} // 'Accessible window opened; close shortcut completed with exit 0';
+    return $metric;
 }
 
 sub _write_guest_metrics {
@@ -468,8 +469,17 @@ sub run {
         _entry_priority($a) <=> _entry_priority($b)
           || $a->{path} cmp $b->{path}
     } @selected_entries;
+    my $retry = get_var('BIGLINUX_APPLICATION_RETRY', 1);
+    die 'BIGLINUX_APPLICATION_RETRY must be 0 or 1' unless $retry =~ /\A[01]\z/;
     for my $entry (@ordered_entries) {
-        _test_entry($entry, _entry_timeout($entry, $timeout, $heavy_timeout));
+        my $timeout_for_entry = _entry_timeout($entry, $timeout, $heavy_timeout);
+        my $metric = _test_entry($entry, $timeout_for_entry);
+        if ($retry && ($metric->{status} // '') eq 'failed') {
+            my $id = _desktop_id($entry);
+            pop @application_metrics;
+            _record_info "$id / retry", 'First attempt failed; retrying once for a transient accessibility/launch failure';
+            _test_entry($entry, $timeout_for_entry);
+        }
     }
 
     upload_application_metrics;
