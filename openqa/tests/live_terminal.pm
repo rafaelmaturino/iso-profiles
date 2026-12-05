@@ -29,7 +29,7 @@ test ! -x /usr/sbin/sddm
 test ! -x /usr/bin/calamares
 ! pgrep -x sddm >/dev/null 2>&1
 ! pgrep -x plasmashell >/dev/null 2>&1
-systemctl get-default | grep -qx multi-user.target
+systemctl is-active --quiet multi-user.target
 sudo -n /usr/bin/matupbx-install --check
 SHELL
 
