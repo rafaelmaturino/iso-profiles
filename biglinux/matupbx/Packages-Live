@@ -20,3 +20,4 @@ arch-install-scripts
 nbd
 mkinitcpio-nfs-utils
 plymouth
+grub

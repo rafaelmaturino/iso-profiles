@@ -13,3 +13,4 @@ manjaro-live-systemd
 nbd
 mkinitcpio-nfs-utils
 plymouth
+grub
