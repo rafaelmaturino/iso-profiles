@@ -136,7 +136,9 @@ poppler-data  # encoding data to display PDF documents containing CJK characters
 ## Applications
 #manjaro-application-utility
 # # # manjaro-settings-manager-kcm
-manjaro-settings-manager-knotifier
+# manjaro-settings-manager-knotifier is deliberately absent: the desktop
+# overlay blanks its autostart file, and installing the package in livefs
+# conflicts with that overlay.
 resources
 ## Flatpak support
 libpamac-flatpak-plugin
