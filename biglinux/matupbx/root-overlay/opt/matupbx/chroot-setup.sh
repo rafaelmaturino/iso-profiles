@@ -363,6 +363,14 @@ if [[ ! -x /usr/sbin/asterisk ]]; then
     # systemd unit from the source tree (no `make config`: sysv-only).
     if [[ -f contrib/systemd/asterisk.service ]]; then
         install -Dm644 contrib/systemd/asterisk.service /etc/systemd/system/asterisk.service
+        # /var/run is a tmpfs on Arch and the packaged unit ships this line
+        # commented out. Without it Asterisk cannot create the control socket,
+        # so `asterisk -rx`, AMI and the module checks all fail.
+        sed -i 's/^#RuntimeDirectory=asterisk/RuntimeDirectory=asterisk/' \
+            /etc/systemd/system/asterisk.service
+        grep -q '^RuntimeDirectory=asterisk' /etc/systemd/system/asterisk.service || \
+            sed -i '/^\[Service\]/a RuntimeDirectory=asterisk' \
+                /etc/systemd/system/asterisk.service
     fi
     rm -rf /tmp/asterisk /tmp/asterisk.tar.gz
 fi

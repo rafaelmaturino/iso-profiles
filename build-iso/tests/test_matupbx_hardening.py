@@ -167,6 +167,15 @@ def test_installer_directories_are_not_served():
         ), f"{directory}/ must not be served"
 
 
+def test_asterisk_gets_a_runtime_directory():
+    script = _text(CHROOT_SETUP)
+
+    assert "RuntimeDirectory=asterisk" in script, (
+        "the Asterisk unit ships this line commented out and /run is a tmpfs, "
+        "so the control socket and AMI never appear"
+    )
+
+
 def test_php_has_the_application_database_extensions():
     script = _text(CHROOT_SETUP)
 
