@@ -516,6 +516,13 @@ done
 [[ -x /opt/matupbx/matupbx-provision.sh ]] || chmod 0755 /opt/matupbx/matupbx-provision.sh
 [[ -x /opt/matupbx/matupbx-db-init.sh ]] || chmod 0755 /opt/matupbx/matupbx-db-init.sh
 
+# enable_systemd in profile.conf runs before this hook installs Apache,
+# MariaDB and Asterisk, so those units did not exist then and were silently
+# skipped. Enable the runtime stack after installing it.
+for unit in httpd mariadb asterisk matupbx-provision matupbx-init; do
+    systemctl enable "$unit" >/dev/null 2>&1 || die "cannot enable $unit"
+done
+
 # --- 10. drop build-only tools ---------------------------------------------
 # Nothing runtime links against gcc/cmake; -Rdd skips dependency checks so a
 # shared library some runtime package happens to need is never pulled out.

@@ -175,6 +175,17 @@ def test_installer_directories_are_not_served():
         ), f"{directory}/ must not be served"
 
 
+def test_runtime_services_are_enabled_after_installation():
+    script = _text(CHROOT_SETUP)
+
+    for unit in ("httpd", "mariadb", "asterisk", "matupbx-provision", "matupbx-init"):
+        assert unit in script, f"the build must enable {unit} after installing it"
+    assert 'systemctl enable "$unit"' in script, (
+        "profile.conf enable_systemd runs before the runtime packages exist; "
+        "the chroot hook has to enable them explicitly"
+    )
+
+
 def test_live_session_starts_the_wayland_variant():
     sddm = ROOT / "biglinux/matupbx/live-overlay/etc/sddm.conf"
     text = _text(sddm)
