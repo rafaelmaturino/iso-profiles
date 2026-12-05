@@ -299,11 +299,15 @@ fi
 # The live session's volatile state must never leak into the target.
 rm -rf "$TARGET"/home/* "$TARGET"/root/.bash_history "$TARGET"/tmp/* \
     "$TARGET"/var/tmp/* "$TARGET"/var/log/* "$TARGET"/etc/machine-id \
-    "$TARGET"/etc/ssh/ssh_host_* 2>/dev/null || true
-install -d -m 0755 "$TARGET/home" "$TARGET/tmp" "$TARGET/var/tmp" "$TARGET/var/log"
+    "$TARGET"/etc/ssh/ssh_host_* "$TARGET"/var/lib/systemd/random-seed \
+    2>/dev/null || true
+install -d -m 0755 "$TARGET/home" "$TARGET/tmp" "$TARGET/var/tmp" \
+    "$TARGET/var/log/matupbx" "$TARGET/var/lib/dbus"
 : >"$TARGET/etc/machine-id"
-install -d -m 0755 "$TARGET/var/lib/dbus"
+: >"$TARGET/var/log/matupbx/ui.log"
+: >"$TARGET/var/log/matupbx/agi.log"
 ln -sfn /etc/machine-id "$TARGET/var/lib/dbus/machine-id"
+ln -sfn /var/log/matupbx "$TARGET/var/www/html/matupbx/logs"
 
 printf '%s\n' "$hostname" >"$TARGET/etc/hostname"
 cat >"$TARGET/etc/hosts" <<EOF
