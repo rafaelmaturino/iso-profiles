@@ -76,7 +76,7 @@ verify_sha256() {
 # moved branch cannot change what the image ships. Update only after the
 # matching app commit is pushed (build fails loudly otherwise).
 APP_REPO="${MATUPBX_REPO_URL:-https://github.com/rafaelmaturino/matupbx.git}"
-APP_COMMIT="${MATUPBX_COMMIT:-514d28a325dbf662437533d90aab2f3af8c6bbe5}"
+APP_COMMIT="${MATUPBX_COMMIT:-5b3b48ec199b30b042090d202b59a73703a266cb}"
 AST_VERSION="${MATUPBX_ASTERISK_VER:-20.22.0}"
 AST_URL="https://downloads.asterisk.org/pub/telephony/asterisk/asterisk-${AST_VERSION}.tar.gz"
 # sha256 of asterisk-20.22.0.tar.gz (upstream release tarballs are immutable).
