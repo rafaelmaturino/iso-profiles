@@ -81,7 +81,8 @@ jobs:
           # The cached desktopfs/livefs can contain an Asterisk binary built
           # for the runner CPU before chroot-setup. Rebuild the three layers
           # from the current recipe instead of letting an old file win.
-          rm -rf /var/lib/manjaro-tools/buildiso/matupbx
+          rm -rf /var/lib/manjaro-tools/buildiso/matupbx \
+                 /var/cache/manjaro-tools/iso/biglinux/matupbx
 
       - name: Build the ISO
         env:
