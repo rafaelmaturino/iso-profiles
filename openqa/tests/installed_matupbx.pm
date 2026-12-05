@@ -51,8 +51,8 @@ grant=0; printf '%s\n' "$grants" | grep -q 'ON .snep.' && grant=1
 global=0; printf '%s\n' "$grants" | grep -E '^GRANT .* ON \*\.\*' | grep -qv '^GRANT USAGE ON \*\.\*' && global=1
 active=0; systemctl is-active --quiet httpd mariadb asterisk matupbx-provision matupbx-init && active=1
 enabled=0; systemctl is-enabled --quiet httpd mariadb asterisk matupbx-provision matupbx-init && enabled=1
-ast20=0; asterisk -rx 'core show version' 2>/dev/null | grep -q 'Asterisk 20' && ast20=1
-vm=0; asterisk -rx 'module show like app_voicemail_odbc' 2>/dev/null | grep -q app_voicemail_odbc && vm=1
+ast20=0; /usr/sbin/asterisk -rx 'core show version' 2>/dev/null | grep -q 'Asterisk 20' && ast20=1
+vm=0; /usr/sbin/asterisk -rx 'module show like app_voicemail_odbc' 2>/dev/null | grep -q app_voicemail_odbc && vm=1
 panel=0; curl --fail --silent --show-error --max-time 20 -o /dev/null http://127.0.0.1/matupbx/ && panel=1
 login=0
 pass=$(awk '/^Senha:/{print $2}' /var/lib/matupbx/first-login.txt 2>/dev/null || true)
@@ -67,6 +67,9 @@ loop=0
 ! ss -ltnH 2>/dev/null | awk '{print $4}' | grep -E ':(5038|8088)$' \
     | grep -qvE '^(127\.|\[::1\])' && loop=1
 fw=0; ufw status 2>/dev/null | grep -q '^Status: active' && fw=1
+curl --silent --show-error --max-time 20 -i http://127.0.0.1/matupbx/ >/tmp/openqa-matupbx-panel.log 2>&1 || true
+tail -120 /var/log/httpd/error_log >/tmp/openqa-matupbx-httpd.log 2>&1 || true
+tail -120 /var/log/asterisk/full >/tmp/openqa-matupbx-asterisk.log 2>&1 || true
 printf '__OA_MATUPBX_FORMAT__uid=%s;provisioned=%s;secrets=%s;secrets_mode=%s;login_file=%s;login_mode=%s;setup_bad=%s;manager_bad=%s;ari_bad=%s;odbc_bad=%s;odbcini_bad=%s;odbc_driver=%s;admin=%s;grant=%s;global=%s;active=%s;enabled=%s;ast20=%s;vm=%s;panel=%s;login=%s;loop=%s;fw=%s__\n' \
     "$uid" "$provisioned" "$secrets" "$secrets_mode" "$login_file" "$login_mode" \
     "$setup_bad" "$manager_bad" "$ari_bad" "$odbc_bad" "$odbcini_bad" "$odbc_driver" \
@@ -78,6 +81,13 @@ SHELL
     my $pattern = qr/__OA_MATUPBX__uid=(\d+);provisioned=(\d+);secrets=(\d+);secrets_mode=(\d+);login_file=(\d+);login_mode=(\d+);setup_bad=(\d+);manager_bad=(\d+);ari_bad=(\d+);odbc_bad=(\d+);odbcini_bad=(\d+);odbc_driver=(\d+);admin=(\d+);grant=(\d+);global=(\d+);active=(\d+);enabled=(\d+);ast20=(\d+);vm=(\d+);panel=(\d+);login=(\d+);loop=(\d+);fw=(\d+)__/;
     my $result = wait_serial $pattern, timeout => 180;
     select_console 'sut';
+    for my $log (
+        ['/tmp/openqa-matupbx-panel.log', 'matupbx-panel.log'],
+        ['/tmp/openqa-matupbx-httpd.log', 'matupbx-httpd.log'],
+        ['/tmp/openqa-matupbx-asterisk.log', 'matupbx-asterisk.log'],
+    ) {
+        eval { atspi->upload_guest_file($log->[0], $log->[1]) };
+    }
 
     unless (defined $result) {
         die 'the MatuPBX smoke probe returned no result';

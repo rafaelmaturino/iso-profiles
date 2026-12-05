@@ -139,6 +139,15 @@ log "installing runtime packages"
 pacman -S --noconfirm --needed \
     apache php-apache php-gd php-odbc unixodbc mariadb sox wget curl git ca-certificates
 
+# Arch's php.ini enables only curl and zip. The application needs PDO MySQL
+# (Zend_Db) and mysqli (cidades/estados); without them the panel returns 500.
+for extension in mysqli pdo_mysql; do
+    grep -qE "^[[:space:]]*extension=${extension}(\.so)?[[:space:]]*$" /etc/php/php.ini \
+        || echo "extension=${extension}" >> /etc/php/php.ini
+done
+php -m | grep -qi '^mysqli$' || die "PHP mysqli extension is not enabled"
+php -m | grep -qi '^pdo_mysql$' || die "PHP pdo_mysql extension is not enabled"
+
 # --- 2. deploy the application ---------------------------------------------
 log "deploying MatuPBX application at commit $APP_COMMIT"
 mkdir -p /var/www/html

@@ -167,6 +167,16 @@ def test_installer_directories_are_not_served():
         ), f"{directory}/ must not be served"
 
 
+def test_php_has_the_application_database_extensions():
+    script = _text(CHROOT_SETUP)
+
+    for extension in ("mysqli", "pdo_mysql"):
+        assert f"extension=${{extension}}" in script or f"extension={extension}" in script, (
+            f"Arch's php.ini does not enable {extension}; the application dies without it"
+        )
+    assert "php -m" in script, "the build must verify the enabled PHP modules"
+
+
 def test_apache_uses_prefork_and_loads_php_module():
     script = _text(CHROOT_SETUP)
 
