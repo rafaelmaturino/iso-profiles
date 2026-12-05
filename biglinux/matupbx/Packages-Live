@@ -21,3 +21,4 @@ nbd
 mkinitcpio-nfs-utils
 plymouth
 grub
+grub-theme-live-common
