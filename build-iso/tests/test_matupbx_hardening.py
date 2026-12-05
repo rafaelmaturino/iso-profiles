@@ -170,11 +170,11 @@ def test_installer_directories_are_not_served():
 def test_asterisk_runtime_libraries_are_checked():
     script = _text(CHROOT_SETUP)
 
-    assert "uriparser" in script, "Asterisk links liburiparser at runtime"
-    assert "pacman -D --asexplicit uriparser" in script, (
-        "uriparser is an orphan in Packages-Root and can be cleaned from the installed system"
+    assert "pacman -Rdd --noconfirm uriparser" in script, (
+        "MatuPBX does not use ARI; do not link the Asterisk binary to liburiparser"
     )
-    assert "/usr/lib/liburiparser.so.1" in script
+    assert "menuselect/menuselect --disable \"$module\"" in script
+    assert "res_ari" in script and "res_stasis" in script
     assert "ldd /usr/sbin/asterisk" in script, (
         "the build must refuse an Asterisk binary with missing shared libraries"
     )

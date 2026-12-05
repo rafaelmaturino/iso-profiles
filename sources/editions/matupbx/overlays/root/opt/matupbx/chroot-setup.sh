@@ -137,14 +137,12 @@ fi
 # --- 1. runtime packages ----------------------------------------------------
 log "installing runtime packages"
 pacman -S --noconfirm --needed \
-    apache php-apache php-gd php-odbc unixodbc mariadb sox wget curl git ca-certificates uriparser
+    apache php-apache php-gd php-odbc unixodbc mariadb sox wget curl git ca-certificates
 
-# uriparser is in the "Perdidos" (orphan) section of Packages-Root. Mark it
-# explicit so an orphan cleanup on the installed system cannot remove the
-# library Asterisk links against.
-pacman -D --asexplicit uriparser >/dev/null 2>&1 || die "cannot mark uriparser explicit"
-ldconfig
-[[ -e /usr/lib/liburiparser.so.1 ]] || die "liburiparser.so.1 missing in rootfs"
+# MatuPBX uses AMI, not ARI. Removing uriparser before Asterisk configure keeps
+# the main binary from linking a library that the installed system may not
+# retain; ARI modules are disabled below.
+pacman -Rdd --noconfirm uriparser >/dev/null 2>&1 || true
 
 # Arch's php.ini enables only curl and zip. The application needs PDO MySQL
 # (Zend_Db) and mysqli (cidades/estados); without them the panel returns 500.
@@ -363,6 +361,14 @@ if [[ ! -x /usr/sbin/asterisk ]]; then
     # (the old ODBC_STORAGE build-option no longer exists in the real tree).
     menuselect/menuselect --enable app_voicemail_odbc menuselect.makeopts \
         || die "menuselect --enable app_voicemail_odbc failed"
+    # ARI/Stasis need liburiparser; MatuPBX disables ARI and uses AMI instead.
+    for module in res_ari res_ari_events res_ari_mailboxes res_ari_model \
+        res_ari_playback res_ari_recordings res_ari_sounds res_stasis \
+        res_stasis_device_state res_stasis_playback res_stasis_recording \
+        res_stasis_snoop res_stasis_test res_http_websocket; do
+        menuselect/menuselect --disable "$module" menuselect.makeopts \
+            || die "menuselect --disable $module failed"
+    done
     make -j"$(nproc)" >/tmp/asterisk-make.log 2>&1 \
         || { tail -60 /tmp/asterisk-make.log; die "asterisk make failed"; }
     make install >/tmp/asterisk-install.log 2>&1 \

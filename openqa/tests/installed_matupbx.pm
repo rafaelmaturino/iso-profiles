@@ -60,6 +60,7 @@ if [ -n "$pass" ]; then
     for u in http://127.0.0.1/matupbx/auth/login http://127.0.0.1/matupbx/index.php/auth/login; do
         code=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 \
             --data "user=admin" --data-urlencode "password=$pass" "$u" 2>/dev/null || true)
+        printf '%s -> %s\n' "$u" "$code" >>/tmp/openqa-matupbx-login.log
         [ "$code" = 302 ] && login=1
     done
 fi
@@ -95,6 +96,7 @@ SHELL
     select_console 'sut';
     for my $log (
         ['/tmp/openqa-matupbx-panel.log', 'matupbx-panel.log'],
+        ['/tmp/openqa-matupbx-login.log', 'matupbx-login.log'],
         ['/tmp/openqa-matupbx-httpd.log', 'matupbx-httpd.log'],
         ['/tmp/openqa-matupbx-asterisk.log', 'matupbx-asterisk.log'],
     ) {
