@@ -383,7 +383,8 @@ if [[ ! -x /usr/sbin/asterisk ]]; then
         # an error, the configure step already dropped it with liburiparser.
         menuselect/menuselect --disable "$module" menuselect.makeopts || true
     done
-    make -j"$(nproc)" >/tmp/asterisk-make.log 2>&1 \
+    make -j"$(nproc)" CFLAGS="$CFLAGS" CXXFLAGS="$CXXFLAGS" \
+        >/tmp/asterisk-make.log 2>&1 \
         || { tail -60 /tmp/asterisk-make.log; die "asterisk make failed"; }
     make install >/tmp/asterisk-install.log 2>&1 \
         || { tail -40 /tmp/asterisk-install.log; die "asterisk make install failed"; }
@@ -405,6 +406,9 @@ fi
 missing_libs=$(ldd /usr/sbin/asterisk 2>/dev/null | awk '/not found/{print $1}' | sort -u) || true
 [[ -z "$missing_libs" ]] || die "Asterisk has missing shared libraries: $missing_libs"
 /usr/sbin/asterisk -V >/dev/null 2>&1 || die "Asterisk cannot start (missing runtime dependency?)"
+if objdump -d /usr/sbin/asterisk | grep -qE '\b(zmm|ymm)[0-9]'; then
+    die "Asterisk contains AVX/AVX-512 instructions unavailable in the guest"
+fi
 if [[ -f /tmp/liburiparser.saved && -n "${uriparser_lib:-}" ]]; then
     uriparser_name=$(basename "$uriparser_lib")
     install -Dm755 /tmp/liburiparser.saved "/usr/lib/$uriparser_name"

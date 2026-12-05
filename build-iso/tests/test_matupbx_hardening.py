@@ -184,6 +184,12 @@ def test_asterisk_runtime_libraries_are_checked():
     assert "march=x86-64" in script, (
         "the build host may expose instructions the QEMU guest does not"
     )
+    assert "make -j\"$(nproc)\" CFLAGS=\"$CFLAGS\"" in script, (
+        "CFLAGS from configure must reach make, not only the configure step"
+    )
+    assert "objdump -d /usr/sbin/asterisk" in script, (
+        "the build must reject AVX/AVX-512 instructions the QEMU guest cannot run"
+    )
     assert "ldd /usr/sbin/asterisk" in script, (
         "the build must refuse an Asterisk binary with missing shared libraries"
     )
