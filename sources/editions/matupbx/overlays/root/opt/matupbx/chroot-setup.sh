@@ -365,11 +365,12 @@ if [[ ! -x /usr/sbin/asterisk ]]; then
         || die "menuselect --enable app_voicemail_odbc failed"
     # ARI/Stasis need liburiparser; MatuPBX disables ARI and uses AMI instead.
     for module in res_ari res_ari_events res_ari_mailboxes res_ari_model \
-        res_ari_playback res_ari_recordings res_ari_sounds res_stasis \
-        res_stasis_device_state res_stasis_playback res_stasis_recording \
-        res_stasis_snoop res_stasis_test res_http_websocket; do
-        menuselect/menuselect --disable "$module" menuselect.makeopts \
-            || die "menuselect --disable $module failed"
+        res_ari_recordings res_ari_sounds res_stasis res_stasis_device_state \
+        res_stasis_playback res_stasis_recording res_stasis_snoop \
+        res_stasis_test res_http_websocket; do
+        # Module names vary between Asterisk releases; an absent one is not
+        # an error, the configure step already dropped it with liburiparser.
+        menuselect/menuselect --disable "$module" menuselect.makeopts || true
     done
     make -j"$(nproc)" >/tmp/asterisk-make.log 2>&1 \
         || { tail -60 /tmp/asterisk-make.log; die "asterisk make failed"; }
