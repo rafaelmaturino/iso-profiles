@@ -97,6 +97,9 @@ def test_provisioning_rewrites_every_shipped_credential():
     assert 'set_conf_key ambiente db.password' in script
     assert 'set_conf_key ambiente pass_sock' in script
     assert 'set_conf_key system session_secret' in script
+    # The parameters screen runs as http (group asterisk) and must be able to
+    # save setup.conf after provisioning rotated the credentials.
+    assert 'chmod 0660 "$SETUP"' in script
 
 
 def test_provisioning_restricts_database_privileges():

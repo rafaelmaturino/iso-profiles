@@ -191,7 +191,7 @@ verify_contains "$SETUP" "db.password = \"$DB_PASSWORD\"" "application database 
 verify_contains "$SETUP" "pass_sock = \"$AMI_SECRET\"" "application AMI password"
 verify_contains "$SETUP" "session_secret = \"$SESSION_SECRET\"" "application session secret"
 chown root:asterisk "$SETUP"
-chmod 0640 "$SETUP"
+chmod 0660 "$SETUP"
 
 # --- 6. firewall ------------------------------------------------------------
 # Private networks reach the admin UI over HTTP; AMI (5038), ARI/HTTP (8088)
