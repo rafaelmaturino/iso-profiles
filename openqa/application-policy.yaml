@@ -219,6 +219,11 @@ exclude:
     reason: >-
       Orca says nothing when the BigNetScreen window opens; known
       accessibility gap in the app, tracked upstream
+  - desktop_id: br.com.biglinux.audio.converter.desktop
+    reason: >-
+      BigBashView exposes the Audio Converter content as an unnamed scroll bar,
+      so Orca only sometimes announces the frame title and usually says
+      nothing; known accessibility gap in the app, tracked upstream
 
 aliases:
   - desktop_id: org.kde.plasma.settings.open.desktop
@@ -339,12 +344,6 @@ contracts:
     dismiss_auxiliary: true
     close_timeout: 30
     reason: Qt Designer opens its New Form dialog on startup before the documented Quit action
-  - desktop_id: br.com.biglinux.audio.converter.desktop
-    kind: standard
-    close_key: ctrl-q
-    dismiss_auxiliary: true
-    close_timeout: 30
-    reason: Audio Converter presents its first-run welcome surface before the application Quit action
   - desktop_id: br.com.biglinux.bigocrpdf-editor.desktop
     kind: standard
     close_key: ctrl-q
