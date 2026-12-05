@@ -187,8 +187,14 @@ def test_asterisk_runtime_libraries_are_checked():
     assert "make -j\"$(nproc)\" CFLAGS=\"$CFLAGS\"" in script, (
         "CFLAGS from configure must reach make, not only the configure step"
     )
-    assert "objdump -d /usr/sbin/asterisk" in script, (
+    assert "menuselect/menuselect --disable BUILD_NATIVE" in script, (
+        "Asterisk enables -march=native by default, which overrides -march=x86-64"
+    )
+    assert "avx_scan /usr/sbin/asterisk" in script, (
         "the build must reject AVX/AVX-512 instructions the QEMU guest cannot run"
+    )
+    assert "(c4|c5|62)" in script, (
+        "grep for ymm/zmm misses VEX-encoded xmm ops and vzeroupper"
     )
     assert "ldd /usr/sbin/asterisk" in script, (
         "the build must refuse an Asterisk binary with missing shared libraries"

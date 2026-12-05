@@ -369,6 +369,17 @@ if [[ ! -x /usr/sbin/asterisk ]]; then
     [[ -f menuselect-tree ]] || die "menuselect-tree missing"
     [[ -x menuselect/menuselect ]] || die "menuselect binary missing"
 
+    # BUILD_NATIVE is default-enabled by Asterisk's menuselect, and
+    # Makefile.rules appends -march=native *after* CONFIG_CFLAGS. That silently
+    # overrides the -march=x86-64 above, so a runner with AVX ships a binary
+    # the QEMU guest cannot execute (SIGILL in the installed system).
+    menuselect/menuselect --disable BUILD_NATIVE menuselect.makeopts \
+        || die "menuselect --disable BUILD_NATIVE failed"
+    if sed -n 's/^MENUSELECT_CFLAGS=//p' menuselect.makeopts \
+        | tr ' ' '\n' | grep -qx BUILD_NATIVE; then
+        die "BUILD_NATIVE is still enabled in menuselect.makeopts"
+    fi
+
     # SNEP stores voicemail in MySQL through ODBC (see voicemail.conf).
     # Asterisk 20 ships ODBC voicemail as the separate module app_voicemail_odbc
     # (the old ODBC_STORAGE build-option no longer exists in the real tree).
@@ -406,9 +417,26 @@ fi
 missing_libs=$(ldd /usr/sbin/asterisk 2>/dev/null | awk '/not found/{print $1}' | sort -u) || true
 [[ -z "$missing_libs" ]] || die "Asterisk has missing shared libraries: $missing_libs"
 /usr/sbin/asterisk -V >/dev/null 2>&1 || die "Asterisk cannot start (missing runtime dependency?)"
-if objdump -d /usr/sbin/asterisk | grep -qE '\b(zmm|ymm)[0-9]'; then
-    die "Asterisk contains AVX/AVX-512 instructions unavailable in the guest"
-fi
+# AVX is selected by the VEX/EVEX encoding prefix, not by the register name:
+# -march=native also emits VEX-encoded xmm operations (and vzeroupper) that a
+# guest CPU without AVX cannot execute, so grepping only for ymm/zmm misses
+# them. Reject any instruction whose first byte is c4/c5 (VEX) or 62 (EVEX).
+avx_scan() {
+    local bin=$1 disasm=/tmp/asterisk-disasm.$$
+    objdump -d "$bin" >"$disasm" 2>/dev/null \
+        || { rm -f "$disasm"; die "cannot disassemble $bin"; }
+    if grep -m5 -E '^[[:space:]]*[0-9a-f]+:[[:space:]]+(c4|c5|62)[[:space:]]' \
+        "$disasm" >&2; then
+        rm -f "$disasm"
+        die "$bin contains AVX/AVX-512 instructions unavailable in the guest"
+    fi
+    rm -f "$disasm"
+}
+avx_scan /usr/sbin/asterisk
+for module in /usr/lib/asterisk/modules/*.so; do
+    [[ -e "$module" ]] || continue
+    avx_scan "$module"
+done
 if [[ -f /tmp/liburiparser.saved && -n "${uriparser_lib:-}" ]]; then
     uriparser_name=$(basename "$uriparser_lib")
     install -Dm755 /tmp/liburiparser.saved "/usr/lib/$uriparser_name"
