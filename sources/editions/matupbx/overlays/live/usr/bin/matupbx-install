@@ -354,9 +354,14 @@ chroot "$TARGET" chown -R http:http /var/log/matupbx >>"$LOG" 2>&1 || true
 chroot "$TARGET" systemctl set-default multi-user.target >>"$LOG" 2>&1
 # getty.target has no [Install]; pull it from multi-user.target so the
 # serial getty instances enabled below actually start on first boot.
-install -d -m 0755 "$TARGET/etc/systemd/system/multi-user.target.wants"
+install -d -m 0755 "$TARGET/etc/systemd/system/multi-user.target.wants" \
+    "$TARGET/etc/systemd/system/getty.target.wants"
 ln -sfn /usr/lib/systemd/system/getty.target \
     "$TARGET/etc/systemd/system/multi-user.target.wants/getty.target"
+for unit in serial-getty@hvc0.service serial-getty@hvc1.service; do
+    ln -sfn /usr/lib/systemd/system/serial-getty@.service \
+        "$TARGET/etc/systemd/system/getty.target.wants/$unit"
+done
 chroot "$TARGET" systemctl mask pacman-init >>"$LOG" 2>&1 || true
 for service in httpd mariadb asterisk matupbx-provision matupbx-init \
     NetworkManager cronie ufw fstrim.timer pkgfile-update.timer \
