@@ -45,10 +45,9 @@ PHASES: list[tuple[str, tuple[str, ...]]] = [
         "Sistema instalado",
         (
             "installed_boot",
-            "installed_login",
             "installed_health",
-            "installed_critical_apps",
-            "installed_brave",
+            "installed_security",
+            "installed_matupbx",
         ),
     ),
 ]
@@ -58,11 +57,10 @@ CAPTIONS = {
     "installer_partitions": "Particionamento aceito",
     "installer_user": "Conta criada",
     "installer_install": "Instalação concluída e máquina reiniciada",
-    "installed_boot": "O sistema instalado iniciou e a conta autentica",
-    "installed_login": "O login gráfico abriu o desktop",
+    "installed_boot": "O sistema instalado iniciou em modo console e a conta autentica",
     "installed_health": "Sistema de arquivos, versão e firmware conferem",
-    "installed_critical_apps": "Aplicativos críticos abriram e fecharam sem erro",
-    "installed_brave": "O navegador abriu e fechou sem erro",
+    "installed_security": "Serviços, firewall e credenciais conferem",
+    "installed_matupbx": "O PBX, os serviços e o painel responderam",
     "applications": "Todos os atalhos de aplicativo foram abertos",
 }
 

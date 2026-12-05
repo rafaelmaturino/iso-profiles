@@ -1,0 +1,45 @@
+# The installed system is a headless PBX appliance: the user interface is the
+# SNEP web panel, not a desktop. Packages-Desktop (KDE, SDDM, Xorg, Calamares)
+# is moved to Packages-Live by special-commands.sh; these are the remaining
+# desktop-only extras that BigLinux puts in Packages-Root.
+biglinux-metapackage
+biglinux-welcome
+big-store
+pamac-gtk
+pamac-updates-menu
+bigbashview
+biglinux-webapps
+biglinux-mime
+bigocrpdf
+tts-biglinux
+system-config-printer
+simple-scan
+manjaro-printer
+sane-airscan
+biglinux-themes-gui
+breeze-icons
+xdg-desktop-portal-kde
+orca
+espeak-ng
+espeakup
+bluez
+cups
+ipp-usb
+gvfs
+mtpfs
+udiskie
+android-tools
+android-udev
+spice-vdagent-autostart-kde
+appimagelauncher
+libappindicator-gtk3
+appmenu-gtk-module
+gnome-keyring
+gnome-network-displays
+python-pyqt5
+python-pysmbc
+gdk-pixbuf-xlib
+zensu
+chmlib
+rpmtoarch
+biglinux-improve-compatibility

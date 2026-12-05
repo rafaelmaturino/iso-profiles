@@ -17,19 +17,23 @@ a real regression and fails the gate.
 
 | Plan | Firmware | Schedule |
 |---|---|---|
-| `bios` | BIOS | live session, six key applications, install, first boot, login, installed system |
+| `bios` | BIOS | live session, six key applications, install, console boot, PBX smoke |
 | `uefi` | UEFI | the same, without the application sample |
 | `applications-0` … `applications-3` | BIOS | every graphical desktop entry of the live ISO, split in four shards |
 | `live` | BIOS | live session only; local use, not part of the gate |
 
-The installed-system modules check SDDM login, the lock screen and an
-authorization prompt with Orca, system health, security posture (reported, not
-blocking) and the installed applications listed under `critical` in the policy. GRUB is not tested on its own: if it is broken,
-nothing boots and the first module times out.
+The MatuPBX appliance is **headless**: the installer copies rootfs + desktopfs,
+and the desktop lives only in `Packages-Live`, which never reaches the target.
+The installed-system modules therefore check the console boot (multi-user
+target, no display manager or Plasma shell), system health, security posture
+(reported, not blocking) and the PBX smoke (services, credentials, web panel).
+KDE and XivaStudio editions still ship a desktop and keep the graphical
+installed modules (SDDM login, lock screen, Orca and the critical applications).
+GRUB is not tested on its own: if it is broken, nothing boots and the first
+module times out.
 
-Both the live desktop and the installed system have to be Wayland sessions; an
-X11 session fails the gate. Programs that only speak X11 still run, through
-Xwayland inside that session.
+The live desktop has to be a Wayland session; an X11 session fails the gate.
+Programs that only speak X11 still run, through Xwayland inside that session.
 
 ## Where each setting lives
 
@@ -69,8 +73,9 @@ that file is uploaded.
 
 ## The application smoke test
 
-The same smoke test runs on the live ISO and on the installed system
-(`lib/application_smoke.pm`):
+The smoke test runs on the live ISO (`lib/application_smoke.pm`). The MatuPBX
+appliance is installed headless and has no application windows; desktop
+editions also run it on their installed system.
 
 1. launch the installed desktop entry;
 2. wait for a window owned by the launched process tree;
@@ -143,8 +148,9 @@ one under `contracts` when it does something else, and say why in `reason`:
 | `content_timeout`, `close_timeout` | needs more than 10 s to fill its window or 15 s to quit (1–120) |
 | `requires` | needs `video-device`, `uefi-variables` or `native-x11` |
 
-To test a program on the installed system as well, add it to `critical` with a
-short `functional_test` label (letters, digits, `.`, `_` or `-`).
+Desktop editions can also test a program on the installed system: add it to
+`critical` with a short `functional_test` label (letters, digits, `.`, `_` or
+`-`). The headless MatuPBX target ignores this list.
 
 To stop testing a program, add it to `exclude` with a `reason` that says why it
 cannot be tested or what has to be fixed first, and keep the list in
@@ -190,10 +196,11 @@ python3 /tmp/openqa-atspi-probe.py dump-widgets \
 ## Orca
 
 Orca runs through every desktop part of a plan: it is started after the live
-wizard and again after the installed system's login. Each tested program, each
-installer page, the lock screen and the authorization prompt has to make it
-speak. What it says is not judged; only that it spoke and speech-dispatcher
-accepted the speech.
+wizard, and again after the installed login on editions that ship a desktop.
+Each tested program, each installer page, the lock screen and the authorization
+prompt has to make it speak. What it says is not judged; only that it spoke and
+speech-dispatcher accepted the speech. The headless MatuPBX target has no
+session for Orca to read.
 
 Orca 50 has no test hook, so `data/orca_probe.py` listens where Orca speaks: a
 proxy between Orca and speech-dispatcher records every utterance (`SPEAK`,
@@ -202,18 +209,20 @@ what was said after a mark taken once Orca had fallen silent, so the previous
 window's announcement never counts for the next one. Audible output and braille
 are not observed.
 
-On the installed system `tests/installed_reader.pm` locks the session and
-unlocks it with the password typed at the lock screen, then asks polkit for an
+On desktop editions `tests/installed_reader.pm` locks the session and unlocks
+it with the password typed at the lock screen, then asks polkit for an
 administrator authorization on behalf of the graphical session and dismisses
-the agent's dialog with Escape. Orca has to speak on both screens.
+the agent's dialog with Escape. Orca has to speak on both screens. The headless
+MatuPBX target has no session to lock, so the module is not scheduled there.
 
 The SDDM greeter is not covered: its QML greeter publishes no accessibility
 tree, so there is nothing for Orca to read there.
 
 ## Task tests (opt-in)
 
-With `BIGLINUX_DEEP_APPLICATION_TESTS=1` the installed system also runs
-`tests/nonvisual_tasks.pm` and the extended Brave check:
+With `BIGLINUX_DEEP_APPLICATION_TESTS=1` desktop editions also run
+`tests/nonvisual_tasks.pm` and the extended Brave check (not scheduled on the
+headless MatuPBX target):
 
 - **Kate:** saves a text, which is read back from disk.
 - **Konsole:** runs a command whose output file is checked.
@@ -257,9 +266,10 @@ integration test (`integration/accessible_smoke.py`), which CI runs under Xvfb.
 The gate does not certify the system for screen-reader users. It proves that
 Orca speaks in every tested program and system screen, not that what it says is
 right or enough to work with. It does not test Orca on the SDDM greeter, error
-recovery, audible output or braille. The boot, login and installer modules
-target the KDE Plasma and SDDM profiles; the application smoke test reads only
-the desktop entries and is not tied to KDE. Testing with blind users is still
-needed.
+recovery, audible output or braille. The desktop modules target the KDE Plasma
+and SDDM profiles; the MatuPBX target is installed headless and is validated
+through its console, services and web panel instead. The application smoke test
+reads only the desktop entries of the live medium and is not tied to KDE.
+Testing with blind users is still needed.
 
 The design behind these rules is in [docs/openqa-design.md](../docs/openqa-design.md).

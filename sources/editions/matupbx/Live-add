@@ -1,0 +1,10 @@
+# Packages removed from Packages-Root (headless target) that the live medium
+# still needs: Orca/espeak drive the openQA application audit, and BigBashView
+# backs several BigLinux apps used on the live desktop.
+orca
+espeak-ng
+espeakup
+bigbashview
+breeze-icons
+biglinux-themes-gui
+pamac-gtk

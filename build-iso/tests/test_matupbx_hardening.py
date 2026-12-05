@@ -255,6 +255,33 @@ def test_runtime_services_are_enabled_after_installation():
     )
 
 
+def test_installed_system_is_headless():
+    generator = _text(ROOT / "sources/editions/matupbx/special-commands.sh")
+    profile = _text(ROOT / "biglinux/matupbx/profile.conf")
+    desktop = _text(ROOT / "biglinux/matupbx/Packages-Desktop")
+    live = _text(ROOT / "biglinux/matupbx/Packages-Live")
+
+    assert 'displaymanager="none"' in profile, (
+        "the target must not enable a display manager"
+    )
+    assert "Packages-Desktop >> biglinux/matupbx/Packages-Live" in generator, (
+        "the installed layer is rootfs + desktopfs; the desktop belongs in Packages-Live"
+    )
+    assert not re.search(r"^(?:plasma-desktop|sddm|dolphin|calamares)$", desktop, re.MULTILINE), (
+        "Packages-Desktop reaches the installed system and must stay desktop-free"
+    )
+    assert re.search(r"^filesystem$", desktop, re.MULTILINE), (
+        "keep one harmless package so Calamares still finds a desktopfs layer"
+    )
+    for package in ("plasma-desktop", "sddm", "calamares"):
+        assert re.search(rf"^{package}$", live, re.MULTILINE), (
+            f"{package} must stay in the live layer for installation"
+        )
+    assert "enable_systemd_live=(" in profile and "'sddm'" in profile, (
+        "the live session still needs SDDM"
+    )
+
+
 def test_live_session_starts_the_wayland_variant():
     sddm = ROOT / "biglinux/matupbx/live-overlay/etc/sddm.conf"
     text = _text(sddm)

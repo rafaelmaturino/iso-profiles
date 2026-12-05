@@ -112,8 +112,6 @@ hdparm
     extra-biglinux-wallpapers
     biglinux-base-icons
     biglinux-apps-rename
-    biglinux-welcome
-    biglinux-metapackage
 
   # boot
     grub-theme-biglinux
@@ -126,7 +124,6 @@ hdparm
   # tweaks
     biglinux-name
     faster-mkinitcpio
-    biglinux-improve-compatibility
     big-mount
     biglinux-systemd-swap
     biglinux-neofetch
@@ -146,9 +143,6 @@ hdparm
   ds4-disable-led
 
 ## accessibility
-orca
-espeak-ng
-espeakup
 
 ## Video and Driver Support
 # Biglinux
@@ -190,11 +184,9 @@ wl-mirror
 ## Virtual Machines
 open-vm-tools
 qemu-guest-agent
-gdk-pixbuf-xlib
 xf86-input-vmmouse
 ## Imported from live
 # BigLinux
-  spice-vdagent-autostart-kde
   virtualbox-guest-utils
 
 ## Network
@@ -222,26 +214,7 @@ libdnet
 ufw
 
 ## Connect
-android-tools
-android-udev
-gvfs
-gvfs-afc
-gvfs-gphoto2
-gvfs-mtp
-gvfs-nfs
-gvfs-smb
-gvfs-wsdd
-gvfs-onedrive
-gvfs-dnssd
-#gvfs-google
-mtpfs
-udiskie
 udisks2
-bluez
-bluez-hid2hci
-bluez-libs
-bluez-tools
-bluez-utils
 ## Optional dependencies for kdeconnect
 sshfs  # remote filesystem browser
 dhclient
@@ -273,9 +246,6 @@ pipewire-v4l2
 pipewire-zeroconf
 realtime-privileges
 wireplumber
-breeze-icons
-chmlib
-gnome-network-displays
 
 
 ## Fonts
@@ -292,15 +262,11 @@ ttf-lato
 
 ## Package management
 # BigLinux
-  big-store
   biglinux-keyring
   biglinux-updates-tweaks
-  pamac-updates-menu
   pacman-cleancache
   force-upgrade
   big-pkg-installer
-  rpmtoarch
-pamac-gtk
 pamac-cli
 >extra fwupd
 # # # manjaro-application-utility
@@ -354,22 +320,10 @@ vkd3d
 #lib32-vkd3d
 
 # printers and Scanner
-bluez-cups
-cups
-cups-browsed # Pre-2012 network printer auto-discovery
-manjaro-printer
-#lib32-libcups
-ipp-usb
 #splix
-sane-airscan
 ## Optional dependencies for hplip
 # BigLinux
-  system-config-printer-jobs
-  python-pyqt5
 ## Optional dependencies for print-manager
-python-pysmbc          # SMB browser support
-system-config-printer
-simple-scan
 
 ## Optional dependencies for ark
 p7zip  # 7Z format support
@@ -384,30 +338,19 @@ powertop
 
 ## Desktop Utils
 # BigLinux
-  biglinux-mime
   auto-tweaks-browser
   sync-kde-and-gtk-places
   pipewire-biglinux-config
-  biglinux-webapps
-  bigbashview
   biglinux-bash-config
   biglinux-zsh-config
-  bigocrpdf
     tesseract-data-spa
     tesseract-data-por
     tesseract-data-eng
-  tts-biglinux
     rhvoice-voice-leticia-f123
     rhvoice-brazilian-portuguese-complementary-dict-biglinux
     rhvoice-voice-evgeniy-eng
 perl-file-mimeinfo
-zensu
-libappindicator-gtk3
 xdg-user-dirs
-xdg-desktop-portal-kde
-appimagelauncher
-gnome-keyring
-appmenu-gtk-module
 xdg-utils
 libmspack
 ifuse

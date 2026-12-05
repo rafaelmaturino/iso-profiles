@@ -14,7 +14,7 @@ sub test_password {
 }
 
 sub assert_filesystem {
-    # assert_display_manager (installed_boot, fatal) already activated the
+    # assert_installed_boot (installed_boot, fatal) already activated the
     # serial console with the installed credentials; the login session owns
     # hvc0 and a reset would wait for a prompt that never reappears.
     select_console 'user-virtio-terminal';
@@ -106,14 +106,43 @@ sub assert_brave_cli {
       unless defined $exit_code && $exit_code == 0;
 }
 
+sub is_headless {
+    my $probe = atspi->run_command('test ! -x /usr/sbin/sddm', 15);
+    die 'could not determine whether the installed system is headless'
+      unless defined $probe;
+    return $probe == 0;
+}
+
 # First serial use after the reboot: activating the console proves two things
 # at once, that the installed system finished booting and that the account the
 # installer created authenticates. Every later module reuses this session, so
 # none of them may reset the console again.
-sub assert_display_manager {
+#
+# The MatuPBX appliance is headless: reaching multi-user.target and having no
+# display manager or Plasma shell is the positive proof that the desktop was
+# not installed, while the serial login proves the account works. The KDE and
+# XivaStudio editions keep the display-manager check.
+sub assert_installed_boot {
     biglinux::use_installed_credentials();
     reset_consoles;
     select_console 'user-virtio-terminal';
+
+    if (is_headless()) {
+        my $exit_code = atspi->run_command_until(
+            'systemctl is-active --quiet multi-user.target', 60);
+        die 'The installed system did not reach multi-user.target'
+          unless defined $exit_code && $exit_code == 0;
+        my $graphical = atspi->run_command(
+            'systemctl is-active --quiet sddm || systemctl is-active --quiet plasmashell',
+            15);
+        die 'The installed system started a graphical session'
+          unless defined $graphical && $graphical != 0;
+        select_console 'sut';
+        record_info 'Installed boot',
+          'The installed system booted to multi-user.target, without a display manager or desktop shell';
+        return;
+    }
+
     select_console 'sut';
     my $exit_code = atspi->run_command_until('pgrep -x sddm >/dev/null 2>&1', 60);
     die 'The installed system did not start its display manager'
