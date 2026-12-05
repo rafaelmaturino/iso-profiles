@@ -350,6 +350,7 @@ fi
 log "configuring the installed system"
 chroot "$TARGET" locale-gen >>"$LOG" 2>&1
 chroot "$TARGET" systemd-machine-id-setup >>"$LOG" 2>&1
+chroot "$TARGET" chown -R http:http /var/log/matupbx >>"$LOG" 2>&1 || true
 chroot "$TARGET" systemctl set-default multi-user.target >>"$LOG" 2>&1
 chroot "$TARGET" systemctl mask pacman-init >>"$LOG" 2>&1 || true
 for service in httpd mariadb asterisk matupbx-provision matupbx-init \
