@@ -398,5 +398,6 @@ critical:
     functional_test: kate
   - desktop_id: org.kde.okular.desktop
     functional_test: okular
-  - desktop_id: org.manjaro.pamac.manager.desktop
-    functional_test: pamac
+  # pamac is a desktop package manager, not part of the MatuPBX PBX surface.
+  # Its Qt window exposes no Orca speech on Wayland, so it is classified as a
+  # known accessibility gap above instead of a critical application.
