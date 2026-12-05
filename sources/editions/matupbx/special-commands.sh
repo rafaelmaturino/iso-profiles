@@ -112,6 +112,12 @@ fi
 if [[ -f biglinux/matupbx/root-overlay/etc/default/grub ]]; then
     sed -i '/GRUB_DISTRIBUTOR=/s/GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="MatuPBX"/' \
         biglinux/matupbx/root-overlay/etc/default/grub
+    # The installed appliance is administered from a console. Keep the kernel
+    # console on tty0 and mirror it to the virtio serial port, so a serial
+    # login is visible and a failed boot leaves evidence there. On hardware
+    # without hvc0 the kernel keeps tty0.
+    sed -i '/^GRUB_CMDLINE_LINUX_DEFAULT=/s/.*/GRUB_CMDLINE_LINUX_DEFAULT="console=tty0 console=hvc0"/' \
+        biglinux/matupbx/root-overlay/etc/default/grub
 fi
 
 # Live session identity (same pattern as xivastudio).

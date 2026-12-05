@@ -417,3 +417,23 @@ def test_installer_completion_marker_comes_after_cleanup():
         "the EXIT trap must be disabled before the completion marker; otherwise "
         "the caller's next command races a cleanup still running in the shell"
     )
+
+
+def test_installer_clears_a_stale_grub_saved_entry():
+    text = _text(INSTALLER)
+
+    assert 'rm -f "$TARGET/boot/grub/grubenv"' in text, (
+        "a grubenv from the build can pin a live/memtest entry; the installed "
+        "system must boot the first installed kernel entry"
+    )
+
+
+def test_installed_kernel_keeps_a_serial_console():
+    generated = _text(ROOT / "biglinux/matupbx/root-overlay/etc/default/grub")
+    generator = _text(ROOT / "sources/editions/matupbx/special-commands.sh")
+
+    for text in (generated, generator):
+        assert 'console=tty0 console=hvc0' in text, (
+            "the installed appliance must leave boot evidence on the serial "
+            "console used by the release gate and by headless servers"
+        )

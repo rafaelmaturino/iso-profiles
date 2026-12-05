@@ -413,6 +413,10 @@ if [[ "$firmware" == uefi ]]; then
 else
     chroot "$TARGET" grub-install --target=i386-pc --recheck --force "$disk" >>"$LOG" 2>&1
 fi
+# A grubenv inherited from the build could carry a saved_entry for a live or
+# memtest menu item. The installed appliance must boot the first (installed)
+# kernel entry deterministically.
+rm -f "$TARGET/boot/grub/grubenv"
 chroot "$TARGET" grub-mkconfig -o /boot/grub/grub.cfg >>"$LOG" 2>&1
 
 if [[ "$firmware" == uefi ]]; then
