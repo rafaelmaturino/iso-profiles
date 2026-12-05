@@ -137,8 +137,7 @@ fi
 # --- 1. runtime packages ----------------------------------------------------
 log "installing runtime packages"
 pacman -S --noconfirm --needed \
-    apache php-apache php-gd php-odbc unixodbc mariadb sox wget curl git ca-certificates
-    uriparser
+    apache php-apache php-gd php-odbc unixodbc mariadb sox wget curl git ca-certificates uriparser
 
 # Arch's php.ini enables only curl and zip. The application needs PDO MySQL
 # (Zend_Db) and mysqli (cidades/estados); without them the panel returns 500.
