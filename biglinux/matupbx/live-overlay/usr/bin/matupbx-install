@@ -372,7 +372,8 @@ printf '%%wheel ALL=(ALL:ALL) NOPASSWD: ALL\n' >"$TARGET/etc/sudoers.d/10-matupb
 chmod 0440 "$TARGET/etc/sudoers.d/10-matupbx"
 
 log "generating SSH host keys and initramfs"
-chroot "$TARGET" ssh-keygen -A >>"$LOG" 2>&1
+chroot "$TARGET" ssh-keygen -A >>"$LOG" 2>&1 \
+    || log 'warning: SSH host keys were not generated'
 chroot "$TARGET" mkinitcpio -P >>"$LOG" 2>&1
 
 log "installing GRUB ($firmware)"
