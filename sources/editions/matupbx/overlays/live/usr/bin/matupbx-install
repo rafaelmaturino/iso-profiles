@@ -381,7 +381,8 @@ if [[ "$firmware" == uefi ]]; then
         --efi-directory=/boot/efi --bootloader-id=MatuPBX --force >>"$LOG" 2>&1
     # The removable copy is the fallback for firmware that ignores NVRAM.
     chroot "$TARGET" grub-install --target=x86_64-efi \
-        --efi-directory=/boot/efi --bootloader-id=MatuPBX --removable --force >>"$LOG" 2>&1
+        --efi-directory=/boot/efi --bootloader-id=MatuPBX --removable --force >>"$LOG" 2>&1 \
+        || log 'warning: removable UEFI fallback was not installed'
 else
     chroot "$TARGET" grub-install --target=i386-pc --recheck --force "$disk" >>"$LOG" 2>&1
 fi
