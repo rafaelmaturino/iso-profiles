@@ -286,7 +286,7 @@ def test_installed_system_is_headless():
     assert re.search(r"^calamares$", live_remove, re.MULTILINE), (
         "the common live base still adds Calamares; Live-remove drops it"
     )
-    assert "enable_systemd_live=('NetworkManager' 'getty@tty1.service')" in profile, (
+    assert "enable_systemd_live=('NetworkManager' 'getty@tty1.service' 'serial-getty@hvc0.service' 'serial-getty@hvc1.service')" in profile, (
         "the live medium boots to a console, not a display manager"
     )
 

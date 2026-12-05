@@ -154,6 +154,6 @@ grep -q "^enable_systemd=('matupbx-provision'" biglinux/matupbx/profile.conf
 
 # The live medium boots to a console; the overlay getty logs the live user in
 # on tty1, and no display manager or PBX service is started from the ISO.
-sed -i "s|^enable_systemd_live=.*|enable_systemd_live=('NetworkManager' 'getty@tty1.service')|" \
+sed -i "s|^enable_systemd_live=.*|enable_systemd_live=('NetworkManager' 'getty@tty1.service' 'serial-getty@hvc0.service' 'serial-getty@hvc1.service')|" \
     biglinux/matupbx/profile.conf
-grep -q "^enable_systemd_live=('NetworkManager' 'getty@tty1.service')" biglinux/matupbx/profile.conf
+grep -q "^enable_systemd_live=('NetworkManager' 'getty@tty1.service' 'serial-getty@hvc0.service' 'serial-getty@hvc1.service')" biglinux/matupbx/profile.conf

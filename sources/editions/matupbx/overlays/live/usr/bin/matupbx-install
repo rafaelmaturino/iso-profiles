@@ -355,7 +355,7 @@ chroot "$TARGET" systemctl set-default multi-user.target >>"$LOG" 2>&1
 chroot "$TARGET" systemctl mask pacman-init >>"$LOG" 2>&1 || true
 for service in httpd mariadb asterisk matupbx-provision matupbx-init \
     NetworkManager cronie ufw fstrim.timer pkgfile-update.timer \
-    getty@tty1.service; do
+    getty@tty1.service serial-getty@hvc0.service serial-getty@hvc1.service; do
     chroot "$TARGET" systemctl enable "$service" >>"$LOG" 2>&1 || true
 done
 chroot "$TARGET" systemctl disable sddm >>"$LOG" 2>&1 || true
