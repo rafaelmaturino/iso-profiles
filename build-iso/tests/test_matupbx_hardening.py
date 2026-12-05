@@ -173,6 +173,9 @@ def test_asterisk_runtime_libraries_are_checked():
     assert "pacman -Rdd --noconfirm uriparser" in script, (
         "MatuPBX does not use ARI; do not link the Asterisk binary to liburiparser"
     )
+    assert "rm -f /usr/lib/liburiparser.so*" in script, (
+        "a failed package removal must not leave the library for configure to find"
+    )
     assert "menuselect/menuselect --disable \"$module\"" in script
     assert "res_ari" in script and "res_stasis" in script
     assert "ldd /usr/sbin/asterisk" in script, (

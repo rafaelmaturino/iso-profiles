@@ -143,6 +143,8 @@ pacman -S --noconfirm --needed \
 # the main binary from linking a library that the installed system may not
 # retain; ARI modules are disabled below.
 pacman -Rdd --noconfirm uriparser >/dev/null 2>&1 || true
+rm -f /usr/lib/liburiparser.so* /usr/lib/pkgconfig/liburiparser.pc
+ldconfig
 
 # Arch's php.ini enables only curl and zip. The application needs PDO MySQL
 # (Zend_Db) and mysqli (cidades/estados); without them the panel returns 500.
