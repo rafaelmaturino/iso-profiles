@@ -14,6 +14,7 @@ ConditionPathExists=!/run/miso/bootmnt
 
 [Service]
 Type=oneshot
+TimeoutStartSec=300
 ExecStart=/opt/matupbx/matupbx-provision.sh
 RemainAfterExit=yes
 # The script legitimately edits system configuration, so the sandbox has to

@@ -13,6 +13,7 @@ ConditionPathExists=/var/www/html/matupbx
 
 [Service]
 Type=oneshot
+TimeoutStartSec=300
 ExecStart=/opt/matupbx/matupbx-db-init.sh
 RemainAfterExit=yes
 ProtectSystem=full

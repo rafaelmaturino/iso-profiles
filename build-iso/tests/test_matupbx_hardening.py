@@ -170,6 +170,13 @@ def test_installer_directories_are_not_served():
         ), f"{directory}/ must not be served"
 
 
+def test_first_boot_units_have_enough_time():
+    for unit in (PROVISION_UNIT, INIT_UNIT):
+        assert "TimeoutStartSec=300" in _text(unit), (
+            f"{unit} must not hit the default 90 s timeout while MariaDB starts"
+        )
+
+
 def test_systemd_units_form_no_ordering_cycle():
     provision = _text(PROVISION_UNIT)
     init = _text(INIT_UNIT)
