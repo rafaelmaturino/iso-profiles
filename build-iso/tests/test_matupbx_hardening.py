@@ -35,8 +35,13 @@ def test_provisioning_unit_is_enabled_and_skips_the_live_media():
     )
 
     for unit in (PROVISION_UNIT, ROOT / "biglinux/matupbx/root-overlay/etc/systemd/system/matupbx-provision.service"):
-        assert "ConditionPathExists=!/run/miso/bootmnt" in unit.read_text(), (
-            f"{unit} must not provision the read-only live session"
+        text = unit.read_text()
+        assert "ConditionPathExists=!/run/miso/bootmnt" not in text, (
+            f"{unit} must not use the installation medium mount to detect the live session: "
+            "an installed system can still have that mount"
+        )
+        assert "ExecCondition=" in text and "overlay|squashfs" in text, (
+            f"{unit} must skip only an overlay/squashfs live root"
         )
 
 

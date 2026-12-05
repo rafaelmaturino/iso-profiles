@@ -8,13 +8,15 @@ Requires=mariadb.service
 # the first request. The marker file makes it a no-op afterwards.
 Before=matupbx-init.service asterisk.service httpd.service
 ConditionPathExists=/var/www/html/matupbx
-# The live media runs this unit from the read-only session; secrets
-# belong to the installed system, which provisions on first boot.
-ConditionPathExists=!/run/miso/bootmnt
-
+# The live media runs from an overlay/squashfs root; secrets belong to the
+# installed system. Do not key this off /run/miso/bootmnt: an installed system
+# booted with the installation medium still attached can have that mount and
+# would skip provisioning forever.
 [Service]
 Type=oneshot
 TimeoutStartSec=300
+# Skip the live session without relying on the installation medium's mount.
+ExecCondition=/bin/sh -c 'case "$(findmnt -n -o FSTYPE / 2>/dev/null)" in overlay|squashfs) exit 1;; esac; exit 0'
 ExecStart=/opt/matupbx/matupbx-provision.sh
 RemainAfterExit=yes
 # The script legitimately edits system configuration, so the sandbox has to
