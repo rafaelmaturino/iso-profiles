@@ -171,6 +171,10 @@ def test_asterisk_runtime_libraries_are_checked():
     script = _text(CHROOT_SETUP)
 
     assert "uriparser" in script, "Asterisk links liburiparser at runtime"
+    assert "pacman -D --asexplicit uriparser" in script, (
+        "uriparser is an orphan in Packages-Root and can be cleaned from the installed system"
+    )
+    assert "/usr/lib/liburiparser.so.1" in script
     assert "ldd /usr/sbin/asterisk" in script, (
         "the build must refuse an Asterisk binary with missing shared libraries"
     )

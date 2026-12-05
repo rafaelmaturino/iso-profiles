@@ -139,6 +139,13 @@ log "installing runtime packages"
 pacman -S --noconfirm --needed \
     apache php-apache php-gd php-odbc unixodbc mariadb sox wget curl git ca-certificates uriparser
 
+# uriparser is in the "Perdidos" (orphan) section of Packages-Root. Mark it
+# explicit so an orphan cleanup on the installed system cannot remove the
+# library Asterisk links against.
+pacman -D --asexplicit uriparser >/dev/null 2>&1 || die "cannot mark uriparser explicit"
+ldconfig
+[[ -e /usr/lib/liburiparser.so.1 ]] || die "liburiparser.so.1 missing in rootfs"
+
 # Arch's php.ini enables only curl and zip. The application needs PDO MySQL
 # (Zend_Db) and mysqli (cidades/estados); without them the panel returns 500.
 for extension in mysqli pdo_mysql; do

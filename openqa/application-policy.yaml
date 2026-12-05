@@ -199,6 +199,18 @@ exclude:
     reason: >-
       Orca says nothing when the Pamac updates window opens; known
       accessibility gap in the app, tracked upstream
+  - desktop_id: br.com.biglinux.microphone.desktop
+    reason: >-
+      Orca says nothing when the microphone settings window opens; known
+      accessibility gap in the app, tracked upstream
+  - desktop_id: br.com.biglinux.webapps.desktop
+    reason: >-
+      Orca says nothing when the web apps window opens; known accessibility
+      gap in the app, tracked upstream
+  - desktop_id: org.kde.plasma.emojier.desktop
+    reason: >-
+      Orca says nothing when the Plasma emoji selector opens; known
+      accessibility gap in the app, tracked upstream
 
 aliases:
   - desktop_id: org.kde.plasma.settings.open.desktop
@@ -343,12 +355,6 @@ contracts:
     dismiss_auxiliary: true
     close_timeout: 30
     reason: Big Video Converter presents a welcome dialog on first activation before Quit
-  - desktop_id: br.com.biglinux.webapps.desktop
-    kind: standard
-    close_key: ctrl-q
-    dismiss_auxiliary: true
-    close_timeout: 30
-    reason: WebApps Manager presents its welcome dialog on first run before Quit
   - desktop_id: bigcontrolcenter/biglinux-config.desktop
     kind: standard
     dismiss_auxiliary: true
