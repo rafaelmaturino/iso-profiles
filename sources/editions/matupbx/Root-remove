@@ -44,3 +44,42 @@ chmlib
 rpmtoarch
 biglinux-improve-compatibility
 plymouth-theme-biglinux
+
+# --- Slim headless appliance -------------------------------------------------
+# Documentation/build-only packages, filesystems the ext4-only installer never
+# creates, and desktop/visual extras that only add weight to a PBX appliance.
+man-db
+man-pages
+texinfo
+make
+btrfs-progs
+cryptsetup
+dmraid
+ecryptfs-utils
+exfatprogs
+f2fs-tools
+jfsutils
+lvm2
+mdadm
+nfs-utils
+ntfs-3g
+xfsprogs
+os-prober
+extra-biglinux-wallpapers
+biglinux-base-icons
+biglinux-neofetch
+b43-fwcutter
+fprintd
+libfido2
+ocl-icd
+sof-firmware
+pulseaudio-alsa
+linux-atm
+hunspell-pt-br
+hunspell-en_us
+aspell-pt
+timeshift
+grub-btrfs
+grub-btrfs-timeshift
+power-profiles-daemon-biglinux
+uresourced

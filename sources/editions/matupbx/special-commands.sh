@@ -56,14 +56,17 @@ HEADLESS
 sed -i 's/^displaymanager=.*/displaymanager="none"/' biglinux/matupbx/profile.conf
 grep -q '^displaymanager="none"' biglinux/matupbx/profile.conf
 
-# Same mhwd trims as kde: BigLinux KDE installs drivers with
-# big-driver-manager-cli, not mhwd, and the offline repository drops what only
-# mhwd's old configurations used.
+# mhwd-live is a desktop live-session service; the terminal live does not use
+# it.
 sed -i "s/^disable_systemd_live=('/disable_systemd_live=('mhwd-live' /" biglinux/matupbx/profile.conf
 grep -q "^disable_systemd_live=('mhwd-live'" biglinux/matupbx/profile.conf
-grep -vE '(^|[[:space:]])(KERNEL-bbswitch|bumblebee|primus|lib32-primus|xf86-video-(intel|sisusb|voodoo|dummy))$' \
-    biglinux/matupbx/Packages-Mhwd > biglinux/matupbx/Packages-Mhwd.new
-mv biglinux/matupbx/Packages-Mhwd.new biglinux/matupbx/Packages-Mhwd
+
+# A headless PBX needs no offline mhwd driver repository. The live and the
+# installed system get their drivers from the kernel and linux-firmware;
+# NVIDIA/AMD/Vulkan/Xorg packages here only inflated mhwdfs.sfs by ~1.5 GB.
+cat > biglinux/matupbx/Packages-Mhwd <<'MHWD'
+# Intentionally empty: this edition ships no offline mhwd driver repository.
+MHWD
 
 # --- MatuPBX runtime packages ----------------------------------------------
 # The telephony stack is not in Manjaro/BigLinux repos (there is no asterisk
@@ -117,6 +120,9 @@ if [[ -f biglinux/matupbx/root-overlay/etc/default/grub ]]; then
     # login is visible and a failed boot leaves evidence there. On hardware
     # without hvc0 the kernel keeps tty0.
     sed -i '/^GRUB_CMDLINE_LINUX_DEFAULT=/s/.*/GRUB_CMDLINE_LINUX_DEFAULT="console=tty0 console=hvc0"/' \
+        biglinux/matupbx/root-overlay/etc/default/grub
+    # No dual-boot: do not pull os-prober into the image or scan other disks.
+    sed -i '/^GRUB_DISABLE_OS_PROBER=/s/.*/GRUB_DISABLE_OS_PROBER=true/' \
         biglinux/matupbx/root-overlay/etc/default/grub
 fi
 

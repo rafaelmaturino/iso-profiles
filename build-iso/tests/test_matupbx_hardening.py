@@ -437,3 +437,31 @@ def test_installed_kernel_keeps_a_serial_console():
             "the installed appliance must leave boot evidence on the serial "
             "console used by the release gate and by headless servers"
         )
+
+
+def test_headless_image_does_not_ship_the_mhwd_driver_repository():
+    for path in (ROOT / "biglinux/matupbx/Packages-Mhwd",
+                 ROOT / "sources/editions/matupbx/special-commands.sh"):
+        text = _text(path)
+        if path.name == "Packages-Mhwd":
+            packages = [line.strip() for line in text.splitlines()
+                        if line.strip() and not line.lstrip().startswith("#")]
+            assert packages == [], (
+                "the offline mhwd driver layer is ~1.5 GB and a headless PBX "
+                "does not use NVIDIA/AMD/Vulkan/Xorg drivers"
+            )
+        else:
+            assert 'cat > biglinux/matupbx/Packages-Mhwd <<\'MHWD\'' in text
+
+
+def test_slim_appliance_removes_documentation_and_unused_filesystems():
+    text = _text(ROOT / "biglinux/matupbx/Root-remove")
+
+    for package in ("man-pages", "man-db", "texinfo", "btrfs-progs",
+                    "cryptsetup", "lvm2", "mdadm", "os-prober",
+                    "extra-biglinux-wallpapers", "timeshift"):
+        assert re.search(rf"^{package}$", text, re.MULTILINE), (
+            f"{package} is not needed by the terminal PBX and only inflates the ISO"
+        )
+    assert "GRUB_DISABLE_OS_PROBER=true" in _text(
+        ROOT / "biglinux/matupbx/root-overlay/etc/default/grub")
